@@ -97,7 +97,14 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .stage video.mirror{transform:scaleX(-1)}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%}
 #drawCanvas{z-index:3}
+#paperCanvas{z-index:2;display:none}
+#writeCanvas{z-index:3;display:none}
 #skelCanvas{z-index:4;pointer-events:none}
+.stage.write-mode{background:#F7F1DF}
+.stage.write-mode video{opacity:.16}
+.stage.write-mode #drawCanvas{display:none}
+.stage.write-mode #paperCanvas,.stage.write-mode #writeCanvas{display:block}
+.stage.write-mode .frame-guide{display:none}
 .frame-guide{
   position:absolute;inset:7% 9%;border:1.5px dashed rgba(245,240,232,.28);border-radius:16px;z-index:2;pointer-events:none;
 }
@@ -174,14 +181,16 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .perm-help b{color:var(--bone)}
 
 /* hand cursor */
-#handCursor{
-  position:fixed;z-index:90;width:34px;height:34px;border-radius:50%;
+.hand-cursor{
+  position:fixed;z-index:90;width:36px;height:36px;border-radius:50%;
   border:2.5px solid var(--teal);pointer-events:none;display:none;
-  transform:translate(-50%,-50%);transition:width .12s,height .12s,border-color .12s;
+  transform:translate(-50%,-50%);transition:width .12s,height .12s;
+  font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:700;
+  text-align:center;line-height:32px;background:rgba(10,10,11,.35);
 }
-#handCursor::after{content:"";position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:var(--teal);transform:translate(-50%,-50%)}
-#handCursor.pinching{width:20px;height:20px;border-color:var(--orange)}
-#handCursor.pinching::after{background:var(--orange)}
+#handCursor{border-color:var(--orange);color:var(--orange)}
+#handCursor2{border-color:#22D3EE;color:#22D3EE}
+.hand-cursor.pinching{width:22px;height:22px;line-height:18px;background:rgba(245,240,232,.85)}
 .hand-hover{outline:2.5px solid var(--teal)!important;outline-offset:2px}
 
 /* ---------- side panel ---------- */
@@ -307,10 +316,10 @@ input[type=range]{width:100%;accent-color:var(--orange);height:36px;margin:0}
 <body>
 
 <header class="topbar">
-  <div class="brand"><span class="cq">&lt;CQ&gt;</span> AIR CONTROL<small>CODEQOR · HAND TRACKING</small></div>
+  <div class="brand"><span class="cq">&lt;CQ&gt;</span> AIR CONTROL<small>CODEQOR · TWO-HAND TRACKING</small></div>
   <div class="statusbar" aria-live="polite">
     <span class="pill"><span class="dot" id="camDot"></span>Camera <b id="camState">Off</b></span>
-    <span class="pill"><span class="dot" id="handDot"></span>Hand <b id="handState">—</b></span>
+    <span class="pill"><span class="dot" id="handDot"></span>Hands <b id="handState">0/2</b></span>
     <span class="pill">Gesture <b id="gestureState">—</b></span>
     <span class="pill"><b id="fpsState">0</b> FPS</span>
   </div>
@@ -341,7 +350,11 @@ input[type=range]{width:100%;accent-color:var(--orange);height:36px;margin:0}
     </button>
     <button class="mode-btn" type="button" data-mode="draw">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
-      <span><span class="t">Air Drawing</span><div class="s">Viral vachi varai</div></span>
+      <span><span class="t">Air Drawing</span><div class="s">Rendu kaiyum varaiyum</div></span>
+    </button>
+    <button class="mode-btn" type="button" data-mode="write">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      <span><span class="t">Write</span><div class="s">Notebook-la ezhudhu</div></span>
     </button>
     <button class="mode-btn" type="button" data-mode="apps">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
@@ -359,13 +372,15 @@ input[type=range]{width:100%;accent-color:var(--orange);height:36px;margin:0}
     <div class="stage" id="stage">
       <video id="video" playsinline muted autoplay></video>
       <div class="frame-guide" id="frameGuide"><span>KAIYA INTHA FRAME-KULLA VAI</span></div>
+      <canvas id="paperCanvas" width="1280" height="800"></canvas>
       <canvas id="drawCanvas" width="1280" height="800"></canvas>
+      <canvas id="writeCanvas" width="1280" height="800"></canvas>
       <canvas id="skelCanvas"></canvas>
-      <div class="stage-tag" id="gestureTag">Gesture <b id="gestureTagVal">—</b></div>
-      <div class="stage-tag" id="handTag">Hand <b id="handTagVal">—</b></div>
+      <div class="stage-tag" id="gestureTag">Gesture <b id="gestureTagVal">Rendu kaiyum kaattu</b></div>
+      <div class="stage-tag" id="handTag">Hands <b id="handTagVal">R — · L —</b></div>
       <div class="stage-msg" id="stageMsg">
         <div class="big" id="msgTitle">Kai vachi <em>control</em> pannu</div>
-        <p id="msgText">Camera Start press pannu. Kaiya camera munnadi kaatuna, un viral points live-a track aagum. Draw pannalam, app open pannalam, type-um pannalam.</p>
+        <p id="msgText">Camera Start press pannu. <b>Rendu kaiyum</b> camera munnadi kaatuna, rendu kai viral points-um live-a track aagum. Draw pannalam, notebook-la <b>write</b> pannalam, app open pannalam, type-um pannalam.</p>
         <div class="err-wrap" id="stageErrWrap" hidden>
           <div class="err-head"><b>Error details</b><span>Indha box-a screenshot edu, illana text select panni copy pannu</span>
             <button class="btn" id="stageToggleErrBtn" type="button">Mara</button></div>
@@ -390,7 +405,7 @@ input[type=range]{width:100%;accent-color:var(--orange);height:36px;margin:0}
         </div>
       </div>
     </div>
-    <p class="stage-hint" id="stageHint"><b>Index viral</b> = cursor move · <b>Pinch</b> (thumb + index serthu) = click · <b>Open palm / Fist</b> = pause. Nalla light irundha tracking smooth-a irukum.</p>
+    <p class="stage-hint" id="stageHint"><b>Rendu kaiyum work aagum</b> — Right kai orange, Left kai cyan. <b>Index viral</b> = cursor · <b>Pinch</b> = click · <b>Open palm / Fist</b> = pause.</p>
     <div class="diag" aria-live="polite">
       <span class="txt" id="diagText"><b>Status:</b> Camera innum start aagala. Camera Start press pannu.</span>
       <button class="btn primary" id="retryModelBtn" type="button" hidden>Tracking Retry</button>
@@ -425,10 +440,14 @@ input[type=range]{width:100%;accent-color:var(--orange);height:36px;margin:0}
     <!-- TRACK -->
     <div class="mode-pane" id="pane-track">
       <h3>Live Tracking</h3>
-      <p class="sub">Kaiya frame-kulla vai. Skeleton, viral points, gesture ellame live-a theriyum.</p>
+      <p class="sub"><b style="color:var(--orange)">Right kai = orange</b>, <b style="color:#22D3EE">Left kai = cyan</b>. Rendu kaiyum frame-kulla vai — rendu skeleton, rendu gesture, rendu pinch meter ellame live-a theriyum.</p>
       <div class="field">
-        <label>Pinch meter <output id="pinchOut">—</output></label>
-        <div class="meter"><i id="pinchBar"></i></div>
+        <label>Right kai pinch <output id="pinchOutRight">—</output></label>
+        <div class="meter"><i id="pinchBarRight" style="background:var(--orange)"></i></div>
+      </div>
+      <div class="field">
+        <label>Left kai pinch <output id="pinchOutLeft">—</output></label>
+        <div class="meter"><i id="pinchBarLeft" style="background:#22D3EE"></i></div>
       </div>
       <div class="field">
         <label for="sensRange">Sensitivity (cursor speed) <output id="sensOut">1.4×</output></label>
@@ -454,10 +473,14 @@ input[type=range]{width:100%;accent-color:var(--orange);height:36px;margin:0}
     <!-- DRAW -->
     <div class="mode-pane" id="pane-draw" hidden>
       <h3>Air Drawing</h3>
-      <p class="sub">Index viral-a kaathula move panna varaiyum. <b style="color:var(--bone)">Open palm / fist</b> = stop. Colour maatha andha colour mela pinch pannu. Mouse / touch-um work aagum.</p>
+      <p class="sub"><b style="color:var(--bone)">Rendu kaiyum ore nerathula varaiyum</b> — Right kai keezha select panna colour, Left kai adutha colour. Index viral move panna varaiyum, <b style="color:var(--bone)">open palm / fist</b> = stop. Mouse / touch-um work aagum.</p>
       <div class="field">
-        <label>Colour</label>
+        <label>Right kai colour</label>
         <div class="swatches" id="swatches"></div>
+      </div>
+      <div class="field">
+        <label>Left kai colour</label>
+        <div class="swatches" id="leftSwatches"></div>
       </div>
       <div class="field">
         <label for="brushRange">Brush size <output id="brushOut">8 px</output></label>
@@ -471,10 +494,31 @@ input[type=range]{width:100%;accent-color:var(--orange);height:36px;margin:0}
       </div>
     </div>
 
+    <!-- WRITE -->
+    <div class="mode-pane" id="pane-write" hidden>
+      <h3>Air Writing</h3>
+      <p class="sub">Notebook page-la <b style="color:var(--bone)">index viral vachi ezhudhu</b> — viral enga pogudho anga ink varum. <b style="color:var(--bone)">Pinch / fist / open palm</b> = pen lift (ezhudha stop). Line-kulla ezhudha words neat-a varum. Rendu kaiyum ezhudhalam. Mouse / touch-um work aagum.</p>
+      <div class="field">
+        <label>Ink colour</label>
+        <div class="swatches" id="inkSwatches"></div>
+      </div>
+      <div class="field">
+        <label for="penRange">Pen thickness <output id="penOut">5 px</output></label>
+        <input type="range" id="penRange" min="2" max="18" step="1" value="5">
+      </div>
+      <div class="tool-grid">
+        <button class="btn" id="writeEraserBtn" type="button" aria-pressed="false">Eraser</button>
+        <button class="btn" id="writeUndoBtn" type="button">Undo</button>
+        <button class="btn danger" id="writeClearBtn" type="button">Clear page</button>
+        <button class="btn primary" id="writeSaveBtn" type="button">Save PNG</button>
+      </div>
+      <p class="note">Tip: kaiya camera-ku konjam pakkathula, slow-a move panna letters clean-a varum. Oru letter mudinjadhum pinch panni pen lift pannu, adutha letter start pannu.</p>
+    </div>
+
     <!-- APPS -->
     <div class="mode-pane" id="pane-apps" hidden>
       <h3>Hand App Launcher</h3>
-      <p class="sub">Kai cursor-a app mela kondu poi <b style="color:var(--bone)">pinch pannu</b> — app open aagum. Pinch open indha tab-laye pogum (popup block aagama irukka). Mouse / touch click-um work aagum.</p>
+      <p class="sub">Endha kai cursor-a venaalum app mela kondu poi <b style="color:var(--bone)">pinch pannu</b> — app open aagum. Pinch open indha tab-laye pogum (popup block aagama irukka). Mouse / touch click-um work aagum.</p>
       <div class="tiles" id="tiles"></div>
       <p class="note">Browser-la irundhu web apps / links dhaan open panna mudiyum. Phone-la install panna apps-a direct-a open panna, future-la Android APK version venum.</p>
     </div>
@@ -482,7 +526,7 @@ input[type=range]{width:100%;accent-color:var(--orange);height:36px;margin:0}
     <!-- KEYBOARD -->
     <div class="mode-pane" id="pane-keyboard" hidden>
       <h3>Air Keyboard</h3>
-      <p class="sub">Letter mela kai cursor vai, <b style="color:var(--bone)">pinch panna</b> andha letter type aagum. Oru pinch = oru letter. Mouse / touch-um work aagum.</p>
+      <p class="sub">Letter mela endha kai cursor venaalum vai, <b style="color:var(--bone)">pinch panna</b> andha letter type aagum. Oru pinch = oru letter. Mouse / touch-um work aagum.</p>
       <textarea class="typed" id="typed" placeholder="Inga type aagum…" aria-label="Typed text"></textarea>
       <div class="char-count"><span id="charCount">0</span> characters</div>
       <div class="kb" id="kb"></div>
@@ -495,7 +539,8 @@ input[type=range]{width:100%;accent-color:var(--orange);height:36px;margin:0}
   </aside>
 </main>
 
-<div id="handCursor" aria-hidden="true"></div>
+<div id="handCursor" class="hand-cursor" aria-hidden="true">R</div>
+<div id="handCursor2" class="hand-cursor" aria-hidden="true">L</div>
 <div class="toast" id="toast" role="status"></div>
 
 <!-- help overlay -->
@@ -505,10 +550,11 @@ input[type=range]{width:100%;accent-color:var(--orange);height:36px;margin:0}
     <p>Camera vachi un kaiya live-a track panni, kai vachiye ellame control pannalam. Video upload aagadhu — ellame un device-laye.</p>
     <ol class="steps">
       <li><span class="no">1</span><span><b>Camera Start</b> press panni, browser kekkum bodhu camera permission <b>Allow</b> kodu.</span></li>
-      <li><span class="no">2</span><span>Kaiya camera munnadi, frame-kulla vai. <b>Index viral</b> dhaan un cursor.</span></li>
-      <li><span class="no">3</span><span><b>Pinch</b> (thumb + index viral serthu) panna click aagum — app open, letter type ellame adhu dhaan.</span></li>
-      <li><span class="no">4</span><span><b>Draw</b> mode-la index viral move panna varaiyum. <b>Open palm / fist</b> kaatuna stop aagum.</span></li>
-      <li><span class="no">5</span><span>Camera illanaalum paravailla — mouse / touch vachum draw, type, app open ellame panna mudiyum.</span></li>
+      <li><span class="no">2</span><span><b>Rendu kaiyum work aagum</b> — Right kai <b>orange</b>, Left kai <b>cyan</b>. Rendu kaiyayum camera munnadi, frame-kulla vai. <b>Index viral</b> dhaan cursor.</span></li>
+      <li><span class="no">3</span><span><b>Pinch</b> (thumb + index viral serthu) panna click aagum — endha kai vachi venaalum app open, letter type pannalam.</span></li>
+      <li><span class="no">4</span><span><b>Draw</b> mode-la rendu kaiyum ore nerathula, vera vera colour-la varaiyum. <b>Open palm / fist</b> kaatuna stop aagum.</span></li>
+      <li><span class="no">5</span><span><b>Write</b> mode-la notebook page varum. Index viral vachi line-kulla <b>ezhudhu</b>, letter mudinjadhum <b>pinch / fist</b> panni pen lift pannu. Mudinjadhum <b>Save PNG</b>.</span></li>
+      <li><span class="no">6</span><span>Camera illanaalum paravailla — mouse / touch vachum draw, write, type, app open ellame panna mudiyum.</span></li>
     </ol>
     <div class="row">
       <button class="btn" id="helpSkip" type="button">Skip</button>
@@ -523,32 +569,48 @@ input[type=range]{width:100%;accent-color:var(--orange);height:36px;margin:0}
 var $=function(id){return document.getElementById(id)};
 var stage=$("stage"),video=$("video"),skel=$("skelCanvas"),drawC=$("drawCanvas");
 var sctx=skel.getContext("2d"),dctx=drawC.getContext("2d");
-var cursorEl=$("handCursor"),toastEl=$("toast");
+var toastEl=$("toast");
 var mode="track",mirror=true,showSkel=true,sensitivity=1.4;
 var camOn=false,stream=null,facing="user",hands=null,modelReady=false,modelFailed=false,modelLoading=false,camStarting=false;
 var diagStage="idle",diagError="none",diagExtra="";
 var camAttempts=[],enumInfo="not checked",permState="unknown",pendingFlip=false,flipUnavailable=false;
 var rafId=null,sending=false,lastVideoTime=-1;
-var gesture="none",gestureLabel="—",handedness="—",pinchRatio=null;
-var smoothX=null,smoothY=null,lastDrawPt=null,handPresent=false,lastHandAt=0;
-var pinchDown=false,lastPinchAt=0,hoverEl=null,frames=0,fpsAt=performance.now();
+var handPresent=false,frames=0,fpsAt=performance.now();
+var lastClickEl=null,lastClickAt=0;
+function newHandState(label,color){
+ return{label:label,color:color,present:false,lastSeen:0,gesture:"none",gestureLabel:"—",
+  pinchRatio:null,pinchActive:false,pinchDown:false,lastPinchAt:0,
+  smoothX:null,smoothY:null,lmSmooth:null,drawFilter:null,writeFilter:null,
+  cursorEl:$(label==="Right"?"handCursor":"handCursor2")};
+}
+var handStates={Right:newHandState("Right","#FF5C1C"),Left:newHandState("Left","#22D3EE")};
+function hideCursors(){handStates.Right.cursorEl.style.display="none";handStates.Left.cursorEl.style.display="none"}
+function resetHand(state){
+ state.present=false;state.gesture="none";state.gestureLabel="—";state.pinchRatio=null;
+ state.pinchActive=false;state.pinchDown=false;state.smoothX=null;state.smoothY=null;
+ state.lmSmooth=null;state.drawFilter=null;state.writeFilter=null;
+ state.cursorEl.style.display="none";
+}
 var toastTimer=null;
 
 function toast(msg){toastEl.textContent=msg;toastEl.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(function(){toastEl.classList.remove("show")},2600)}
 
 /* ---------------- modes ---------------- */
 var hints={
- track:"<b>Index viral</b> = cursor move · <b>Pinch</b> (thumb + index serthu) = click · <b>Open palm / Fist</b> = pause. Nalla light irundha tracking smooth-a irukum.",
- draw:"<b>Index viral move</b> panna varaiyum · <b>Open palm / fist</b> = stop · Colour / tool mela <b>pinch</b> panna select aagum. Mouse / touch-um varaiyum.",
- apps:"Kai cursor-a app tile mela vai, <b>pinch pannu</b> — app indha tab-la open aagum. Mouse / touch click-um work aagum.",
- keyboard:"Letter mela cursor vai, <b>pinch pannu</b> — oru pinch, oru letter. Thumb-a vittu marubadiyum pinch panna adutha letter."
+ track:"<b>Rendu kaiyum work aagum</b> — Right kai orange, Left kai cyan. <b>Index viral</b> = cursor · <b>Pinch</b> = click · <b>Open palm / Fist</b> = pause. Nalla light irundha tracking smooth-a irukum.",
+ draw:"<b>Rendu kaiyum ore nerathula varaiyum</b> — Right kai oru colour, Left kai innoru colour. <b>Index viral move</b> panna varaiyum · <b>Open palm / fist</b> = stop. Mouse / touch-um varaiyum.",
+ write:"Notebook page-la <b>index viral vachi ezhudhu</b> · <b>Pinch / fist / open palm</b> = pen lift · Line-kulla slow-a ezhudha letters clean-a varum. Mouse / touch-um ezhudhum.",
+ apps:"Endha kai cursor-a venaalum app tile mela vai, <b>pinch pannu</b> — app indha tab-la open aagum. Mouse / touch click-um work aagum.",
+ keyboard:"Letter mela endha kai cursor venaalum vai, <b>pinch pannu</b> — oru pinch, oru letter. Rendu kaiyum type pannalam."
 };
 function setMode(m){
  mode=m;
  document.querySelectorAll(".mode-btn").forEach(function(b){b.classList.toggle("active",b.dataset.mode===m)});
- ["track","draw","apps","keyboard"].forEach(function(k){$("pane-"+k).hidden=(k!==m)});
+ ["track","draw","write","apps","keyboard"].forEach(function(k){$("pane-"+k).hidden=(k!==m)});
+ stage.classList.toggle("write-mode",m==="write");
  $("stageHint").innerHTML=hints[m];
- lastDrawPt=null;
+ handStates.Right.drawFilter=null;handStates.Left.drawFilter=null;
+ handStates.Right.writeFilter=null;handStates.Left.writeFilter=null;
 }
 document.querySelectorAll(".mode-btn").forEach(function(b){b.addEventListener("click",function(){setMode(b.dataset.mode)})});
 
@@ -728,7 +790,7 @@ function tryModelBase(base){
  return chain.then(function(){
   if(typeof Hands==="undefined"){var e=new Error("Hands global missing");e.name="ModelGlobalError";throw e}
   var h=new Hands({locateFile:function(f){return base+f}});
-  h.setOptions({maxNumHands:1,modelComplexity:1,minDetectionConfidence:0.6,minTrackingConfidence:0.6});
+  h.setOptions({maxNumHands:2,modelComplexity:1,minDetectionConfidence:0.5,minTrackingConfidence:0.5});
   h.onResults(onResults);
   var init=(typeof h.initialize==="function")?h.initialize():Promise.resolve();
   return withTimeout(Promise.resolve(init),25000,"model init").then(function(){return h});
@@ -750,9 +812,9 @@ function loadModel(){
  }
  return attempt(0).then(function(h){
   hands=h;modelReady=true;modelLoading=false;modelFailed=false;
-  setDiag("tracking ready","none","kaiya camera munnadi kaattu");
+  setDiag("tracking ready","none","rendu kaiyayum camera munnadi kaattu");
   $("retryModelBtn").hidden=true;
-  toast("Hand tracking ready — kaiya kaattu");
+  toast("Hand tracking ready — rendu kaiyum kaattu");
   return true;
  }).catch(function(e){
   modelLoading=false;modelFailed=true;hands=null;modelReady=false;
@@ -885,18 +947,17 @@ function stopCamera(){
  camOn=false;camStarting=false;
  if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null}
  video.srcObject=null;video.style.display="none";
- handPresent=false;cursorEl.style.display="none";clearHover();
+ handPresent=false;resetHand(handStates.Right);resetHand(handStates.Left);clearHover();
  sctx.clearRect(0,0,skel.width,skel.height);
  setCam("Off","");
  setDiag("idle","none","camera off");
  $("retryModelBtn").hidden=true;
- $("handState").textContent="—";$("handDot").className="dot";
- $("gestureState").textContent="—";$("gestureTagVal").textContent="—";$("handTagVal").textContent="—";
+ updateHandUI();
  showMsg("Camera <em>off</em>","Marubadiyum kai vachi control panna Camera Start press pannu. Mouse / touch vachum draw, type, app open panna mudiyum.");
 }
 $("startBtn").addEventListener("click",function(){camOn?stopCamera():startCamera()});
 $("msgStartBtn").addEventListener("click",startCamera);
-$("msgMouseBtn").addEventListener("click",function(){hideMsg();setDiag("mouse/touch mode","none","camera illama use pandra");toast("Mouse / touch mode — Draw, Apps, Keyboard ellame work aagum")});
+$("msgMouseBtn").addEventListener("click",function(){hideMsg();setDiag("mouse/touch mode","none","camera illama use pandra");toast("Mouse / touch mode — Draw, Write, Apps, Keyboard ellame work aagum")});
 $("flipBtn").addEventListener("click",function(){
  facing=(facing==="user")?"environment":"user";
  if(camOn){stopCamera();hideMsg();startCamera(true)}
@@ -913,7 +974,10 @@ function loop(){
  var now=performance.now();
  frames++;
  if(now-fpsAt>=1000){$("fpsState").textContent=String(Math.round(frames*1000/(now-fpsAt)));frames=0;fpsAt=now}
- if(handPresent&&now-lastHandAt>900){handPresent=false;cursorEl.style.display="none";clearHover();setHandUI(false)}
+ ["Right","Left"].forEach(function(k){var st=handStates[k];
+  if(st.present&&now-st.lastSeen>900)resetHand(st);});
+ handPresent=handStates.Right.present||handStates.Left.present;
+ if(!handPresent)clearHover();
  if(!camOn||!hands||!modelReady||sending||video.readyState<2)return;
  if(video.currentTime===lastVideoTime)return;
  lastVideoTime=video.currentTime;sending=true;
@@ -925,23 +989,47 @@ function loop(){
    toast("Tracking model problem — camera preview work aagum, Retry press pannu");}
  });
 }
-function setHandUI(present){
- $("handState").textContent=present?handedness:"Not seen";
- $("handDot").className="dot"+(present?" on":"");
- $("handTagVal").textContent=present?handedness:"—";
- if(!present){$("gestureState").textContent="—";$("gestureTagVal").textContent="Kaiya camera munnadi kaattu";
-  $("pinchOut").textContent="—";$("pinchBar").style.width="0%";
-  document.querySelectorAll("#gestureList li").forEach(function(li){li.classList.remove("now")});}
+function updateHandUI(){
+ var R=handStates.Right,L=handStates.Left;
+ var count=(R.present?1:0)+(L.present?1:0);
+ handPresent=count>0;
+ $("handState").textContent=count+"/2";
+ $("handDot").className="dot"+(count?" on":"");
+ $("handTagVal").textContent="R "+(R.present?"✓":"—")+" · L "+(L.present?"✓":"—");
+ if(!count){
+  $("gestureState").textContent="—";
+  $("gestureTagVal").textContent="Rendu kaiyum camera munnadi kaattu";
+ }else{
+  var short=[],long=[];
+  if(R.present){short.push("R "+R.gestureLabel.split(" — ")[0]);long.push("R: "+R.gestureLabel)}
+  if(L.present){short.push("L "+L.gestureLabel.split(" — ")[0]);long.push("L: "+L.gestureLabel)}
+  $("gestureState").textContent=short.join(" · ");
+  $("gestureTagVal").textContent=long.join("  ·  ");
+ }
+ [["Right",R],["Left",L]].forEach(function(pair){
+  var bar=$("pinchBar"+pair[0]),out=$("pinchOut"+pair[0]),st=pair[1];
+  if(!st.present||st.pinchRatio===null){bar.style.width="0%";out.textContent="—";return}
+  var pct=Math.max(0,Math.min(100,(0.9-st.pinchRatio)/0.7*100));
+  bar.style.width=pct+"%";
+  out.textContent=st.gesture==="pinch"?"PINCH!":Math.round(pct)+"%";
+ });
+ document.querySelectorAll("#gestureList li").forEach(function(li){
+  li.classList.toggle("now",(R.present&&R.gesture===li.dataset.g)||(L.present&&L.gesture===li.dataset.g));
+ });
 }
 var CONNECTIONS=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 function dist(a,b){var dx=a.x-b.x,dy=a.y-b.y;return Math.sqrt(dx*dx+dy*dy)}
 function fingerUp(lm,tip,pip){return dist(lm[tip],lm[0])>dist(lm[pip],lm[0])*1.08}
-function classify(lm){
+function classify(lm,state){
  var handSize=Math.max(dist(lm[0],lm[9]),0.001);
- pinchRatio=dist(lm[4],lm[8])/handSize;
+ var pinchRatio=dist(lm[4],lm[8])/handSize;
+ state.pinchRatio=pinchRatio;
+ /* hysteresis: pinch start <0.32, release >0.52 — double-fire aagadhu */
+ if(pinchRatio<0.32)state.pinchActive=true;
+ else if(pinchRatio>0.52)state.pinchActive=false;
  var idx=fingerUp(lm,8,6),mid=fingerUp(lm,12,10),ring=fingerUp(lm,16,14),pink=fingerUp(lm,20,18);
  var thumbUp=dist(lm[4],lm[17])>dist(lm[3],lm[17])*1.15;
- if(pinchRatio<0.34)return["pinch","Pinch — Click"];
+ if(state.pinchActive)return["pinch","Pinch — Click"];
  if(!idx&&!mid&&!ring&&!pink){
    if(thumbUp&&lm[4].y<lm[0].y-0.08)return["thumb","Thumbs Up — Confirm"];
    return["fist","Fist — Pause"];
@@ -967,91 +1055,123 @@ function onResults(res){
  }
  sctx.setTransform(dpr,0,0,dpr,0,0);
  sctx.clearRect(0,0,r.width,r.height);
- var lm=res.multiHandLandmarks&&res.multiHandLandmarks[0];
- if(!lm){return}
- handPresent=true;lastHandAt=performance.now();
- var hd=res.multiHandedness&&res.multiHandedness[0];
- handedness=hd?(mirror?(hd.label==="Left"?"Right":"Left"):hd.label):"Seen";
- setHandUI(true);
- var g=classify(lm);gesture=g[0];gestureLabel=g[1];
- $("gestureState").textContent=gestureLabel.split(" — ")[0];
- $("gestureTagVal").textContent=gestureLabel;
- document.querySelectorAll("#gestureList li").forEach(function(li){li.classList.toggle("now",li.dataset.g===gesture)});
- /* pinch meter: ratio 0.9 -> 0%, 0.2 -> 100% */
- var pct=Math.max(0,Math.min(100,(0.9-pinchRatio)/0.7*100));
- var bar=$("pinchBar");bar.style.width=pct+"%";bar.className=gesture==="pinch"?"pinch":"";
- $("pinchOut").textContent=gesture==="pinch"?"PINCH!":Math.round(pct)+"%";
- /* skeleton */
- if(showSkel){
-  sctx.strokeStyle="rgba(45,212,191,.9)";sctx.lineWidth=2.5;sctx.lineCap="round";
-  CONNECTIONS.forEach(function(c){
-   var a=stagePoint(lm[c[0]]),b=stagePoint(lm[c[1]]);
-   sctx.beginPath();sctx.moveTo(a.x,a.y);sctx.lineTo(b.x,b.y);sctx.stroke();
-  });
-  lm.forEach(function(p,i){
-   var q=stagePoint(p);
-   sctx.beginPath();sctx.arc(q.x,q.y,i===8?6:3.5,0,Math.PI*2);
-   sctx.fillStyle=i===8?"#FF5C1C":"#F5F0E8";sctx.fill();
-  });
- }
- /* cursor: index tip, sensitivity-expanded across the whole viewport */
- var tip=lm[8];
- var nx=mirror?1-tip.x:tip.x,ny=tip.y;
- var cx=0.5+(nx-0.5)*sensitivity,cy=0.5+(ny-0.5)*sensitivity;
- cx=Math.max(0.01,Math.min(0.99,cx));cy=Math.max(0.01,Math.min(0.99,cy));
- var px=cx*window.innerWidth,py=cy*window.innerHeight;
- if(smoothX===null){smoothX=px;smoothY=py}
- smoothX+=(px-smoothX)*0.45;smoothY+=(py-smoothY)*0.45;
- cursorEl.style.display="block";
- cursorEl.style.left=smoothX+"px";cursorEl.style.top=smoothY+"px";
- cursorEl.classList.toggle("pinching",gesture==="pinch");
- updateHover(smoothX,smoothY);
- handleGestureAction(lm,smoothX,smoothY);
+ var list=res.multiHandLandmarks||[];
+ var seen={};
+ clearHover();
+ list.slice(0,2).forEach(function(rawLm,idx){
+  var hd=res.multiHandedness&&res.multiHandedness[idx];
+  var label=hd?(mirror?(hd.label==="Left"?"Right":"Left"):hd.label):(seen.Right?"Left":"Right");
+  if(seen[label])label=(label==="Right"?"Left":"Right");
+  seen[label]=true;
+  var state=handStates[label];
+  state.present=true;state.lastSeen=performance.now();
+  /* landmark smoothing: jitter illama smooth cursor + ink */
+  if(!state.lmSmooth||state.lmSmooth.length!==rawLm.length){
+   state.lmSmooth=rawLm.map(function(p){return{x:p.x,y:p.y,z:p.z||0}});
+  }else{
+   for(var i=0;i<rawLm.length;i++){
+    var a=state.lmSmooth[i],b=rawLm[i];
+    a.x+=(b.x-a.x)*0.55;a.y+=(b.y-a.y)*0.55;a.z+=((b.z||0)-a.z)*0.55;
+   }
+  }
+  var lm=state.lmSmooth;
+  var g=classify(lm,state);state.gesture=g[0];state.gestureLabel=g[1];
+  if(showSkel){
+   sctx.strokeStyle=state.color;sctx.lineWidth=2.5;sctx.lineCap="round";
+   CONNECTIONS.forEach(function(c){
+    var a2=stagePoint(lm[c[0]]),b2=stagePoint(lm[c[1]]);
+    sctx.beginPath();sctx.moveTo(a2.x,a2.y);sctx.lineTo(b2.x,b2.y);sctx.stroke();
+   });
+   lm.forEach(function(p,i2){
+    var q=stagePoint(p);
+    sctx.beginPath();sctx.arc(q.x,q.y,i2===8?6:3.5,0,Math.PI*2);
+    sctx.fillStyle=i2===8?state.color:"#F5F0E8";sctx.fill();
+   });
+   var wrist=stagePoint(lm[0]);
+   sctx.font="700 11px 'IBM Plex Mono',monospace";
+   var tag=label.toUpperCase(),tw=sctx.measureText(tag).width+12;
+   sctx.fillStyle="rgba(10,10,11,.8)";
+   sctx.beginPath();sctx.rect(wrist.x-tw/2,wrist.y+10,tw,18);sctx.fill();
+   sctx.fillStyle=state.color;sctx.textAlign="center";
+   sctx.fillText(tag,wrist.x,wrist.y+23);
+  }
+  /* cursor: index tip, sensitivity-expanded across the whole viewport.
+     Adaptive smoothing + deadzone: slow move = steady, fast move = quick. */
+  var tip=lm[8];
+  var nx=mirror?1-tip.x:tip.x,ny=tip.y;
+  var cx=0.5+(nx-0.5)*sensitivity,cy=0.5+(ny-0.5)*sensitivity;
+  cx=Math.max(0.01,Math.min(0.99,cx));cy=Math.max(0.01,Math.min(0.99,cy));
+  var px=cx*window.innerWidth,py=cy*window.innerHeight;
+  if(state.smoothX===null){state.smoothX=px;state.smoothY=py}
+  var dx=px-state.smoothX,dy=py-state.smoothY;
+  var ad=Math.sqrt(dx*dx+dy*dy);
+  if(ad>1.5){
+   var alpha=ad>140?0.65:ad>50?0.5:0.32;
+   state.smoothX+=dx*alpha;state.smoothY+=dy*alpha;
+  }
+  state.cursorEl.style.display="block";
+  state.cursorEl.style.left=state.smoothX+"px";
+  state.cursorEl.style.top=state.smoothY+"px";
+  state.cursorEl.classList.toggle("pinching",state.gesture==="pinch");
+  updateHover(state.smoothX,state.smoothY);
+  handleGestureAction(state,lm,state.smoothX,state.smoothY,idx===0);
+ });
+ ["Right","Left"].forEach(function(k){if(!seen[k])resetHand(handStates[k])});
+ updateHandUI();
 }
-function clearHover(){if(hoverEl){hoverEl.classList.remove("hand-hover");hoverEl=null}}
+function clearHover(){
+ document.querySelectorAll(".hand-hover").forEach(function(el){el.classList.remove("hand-hover")});
+}
 function clickableAt(x,y){
- cursorEl.style.display="none";
+ hideCursors();
  var el=document.elementFromPoint(x,y);
- cursorEl.style.display=handPresent?"block":"none";
+ ["Right","Left"].forEach(function(k){
+  if(handStates[k].present)handStates[k].cursorEl.style.display="block";
+ });
  if(!el)return null;
  return el.closest?el.closest("button,a.tile,a.btn,.key,input,textarea,select"):null;
 }
 function updateHover(x,y){
  var el=clickableAt(x,y);
- if(el!==hoverEl){clearHover();hoverEl=el;if(hoverEl)hoverEl.classList.add("hand-hover")}
+ if(el)el.classList.add("hand-hover");
 }
-function handleGestureAction(lm,x,y){
+function handleGestureAction(state,lm,x,y,allowScroll){
  var now=performance.now();
- /* drawing with pointing finger over the stage */
- if(mode==="draw"&&gesture==="point"){
-  var r=stage.getBoundingClientRect();
-  if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom){
-   var pt={x:(x-r.left)/r.width*drawC.width,y:(y-r.top)/r.height*drawC.height};
-   if(!lastDrawPt){pushUndo();lastDrawPt=pt}
-   strokeTo(lastDrawPt,pt);lastDrawPt=pt;
-  }else lastDrawPt=null;
- }else if(gesture!=="point"){lastDrawPt=null}
- /* two-finger scroll */
- if(gesture==="two"&&mode!=="draw"){
+ /* DRAW: rendu kaiyum ore nerathula, vera vera colour */
+ if(mode==="draw"&&state.gesture==="point"){
+  if(!state.drawFilter)pushUndo();
+  state.drawFilter=smoothStroke(dctx,state.drawFilter,inkPoint(lm,drawC),
+   state.label==="Left"?leftBrushColor:brushColor,brushSize,erasing,drawC);
+ }else if(state.gesture!=="point"){state.drawFilter=null}
+ /* WRITE: index viral = pen, pinch/fist/palm = pen lift */
+ if(mode==="write"&&state.gesture==="point"){
+  if(!state.writeFilter)writePushUndo();
+  state.writeFilter=smoothStroke(wctx,state.writeFilter,inkPoint(lm,writeC),
+   inkColor,penSize,writeErasing,writeC);
+ }else if(state.gesture!=="point"){state.writeFilter=null}
+ /* two-finger scroll (oru kai mattum, double scroll aagadhu) */
+ if(allowScroll&&state.gesture==="two"&&mode!=="draw"&&mode!=="write"){
   var dy=(lm[8].y-0.5)*14;
   if(Math.abs(dy)>2)window.scrollBy(0,dy);
  }
- /* pinch click: one action per pinch */
- if(gesture==="pinch"&&!pinchDown){
-  pinchDown=true;
-  if(now-lastPinchAt>550){
-   lastPinchAt=now;
+ /* pinch click: oru pinch = oru click, endha kaiyum */
+ if(state.gesture==="pinch"&&!state.pinchDown){
+  state.pinchDown=true;
+  if(now-state.lastPinchAt>550){
+   state.lastPinchAt=now;
    var el=clickableAt(x,y);
-   if(el&&el!==$("startBtn")){el.click()}
-   else if(el){el.click()}
+   /* rendu kaiyum ore button-a ore nerathula pinch panna double click aagadhu */
+   if(el&&!(el===lastClickEl&&now-lastClickAt<400)){
+    lastClickEl=el;lastClickAt=now;el.click();
+   }
   }
- }else if(gesture!=="pinch"&&pinchRatio!==null&&pinchRatio>0.5){
-  pinchDown=false;
+ }else if(state.gesture!=="pinch"&&state.pinchRatio!==null&&state.pinchRatio>0.52){
+  state.pinchDown=false;
  }
 }
 
 /* ---------------- drawing ---------------- */
-var brushColor="#FF5C1C",brushSize=8,erasing=false,undoStack=[];
+var brushColor="#FF5C1C",leftBrushColor="#2DD4BF",brushSize=8,erasing=false,undoStack=[];
 var COLORS=["#FF5C1C","#F5F0E8","#2DD4BF","#FFC531","#FF4D7E","#7C5CFF","#4DA3FF","#8FE388"];
 COLORS.forEach(function(c,i){
  var b=document.createElement("button");
@@ -1059,9 +1179,19 @@ COLORS.forEach(function(c,i){
  b.setAttribute("aria-label","Colour "+c);b.setAttribute("aria-pressed",i===0?"true":"false");
  b.addEventListener("click",function(){
   brushColor=c;erasing=false;$("eraserBtn").setAttribute("aria-pressed","false");
-  document.querySelectorAll(".swatch").forEach(function(s){s.setAttribute("aria-pressed",s===b?"true":"false")});
+  $("swatches").querySelectorAll(".swatch").forEach(function(s){s.setAttribute("aria-pressed",s===b?"true":"false")});
  });
  $("swatches").appendChild(b);
+});
+COLORS.forEach(function(c,i){
+ var b=document.createElement("button");
+ b.type="button";b.className="swatch";b.style.background=c;
+ b.setAttribute("aria-label","Left kai colour "+c);b.setAttribute("aria-pressed",i===2?"true":"false");
+ b.addEventListener("click",function(){
+  leftBrushColor=c;erasing=false;$("eraserBtn").setAttribute("aria-pressed","false");
+  $("leftSwatches").querySelectorAll(".swatch").forEach(function(s){s.setAttribute("aria-pressed",s===b?"true":"false")});
+ });
+ $("leftSwatches").appendChild(b);
 });
 $("brushRange").addEventListener("input",function(e){brushSize=+e.target.value;$("brushOut").textContent=brushSize+" px"});
 $("eraserBtn").addEventListener("click",function(){
@@ -1071,13 +1201,32 @@ $("eraserBtn").addEventListener("click",function(){
 function pushUndo(){
  try{undoStack.push(drawC.toDataURL());if(undoStack.length>20)undoStack.shift()}catch(e){}
 }
-function strokeTo(a,b){
- dctx.lineCap="round";dctx.lineJoin="round";
- dctx.lineWidth=brushSize*(drawC.width/stage.getBoundingClientRect().width);
- if(erasing){dctx.globalCompositeOperation="destination-out";dctx.strokeStyle="rgba(0,0,0,1)"}
- else{dctx.globalCompositeOperation="source-over";dctx.strokeStyle=brushColor}
- dctx.beginPath();dctx.moveTo(a.x,a.y);dctx.lineTo(b.x,b.y);dctx.stroke();
- dctx.globalCompositeOperation="source-over";
+function inkPoint(lm,canvas){
+ /* viral screen-la enga iruko, ink-um angaye — writing natural-a irukum */
+ var q=stagePoint(lm[8]);
+ return{x:q.x/q.w*canvas.width,y:q.y/q.h*canvas.height};
+}
+function smoothStroke(ctx,filter,pt,color,sizePx,erase,canvas){
+ /* point filtering + quadratic midpoint: shaky illama clean ink */
+ var width=sizePx*(canvas.width/Math.max(stage.getBoundingClientRect().width,1));
+ ctx.lineCap="round";ctx.lineJoin="round";ctx.lineWidth=width;
+ ctx.globalCompositeOperation=erase?"destination-out":"source-over";
+ ctx.strokeStyle=erase?"rgba(0,0,0,1)":color;
+ ctx.fillStyle=ctx.strokeStyle;
+ if(!filter){
+  ctx.beginPath();ctx.arc(pt.x,pt.y,Math.max(width/2,0.6),0,Math.PI*2);ctx.fill();
+  ctx.globalCompositeOperation="source-over";
+  return{x:pt.x,y:pt.y,midX:pt.x,midY:pt.y};
+ }
+ var fx=filter.x+(pt.x-filter.x)*0.38;
+ var fy=filter.y+(pt.y-filter.y)*0.38;
+ var ddx=fx-filter.x,ddy=fy-filter.y;
+ if(ddx*ddx+ddy*ddy<0.64){ctx.globalCompositeOperation="source-over";return filter}
+ var midX=(filter.x+fx)/2,midY=(filter.y+fy)/2;
+ ctx.beginPath();ctx.moveTo(filter.midX,filter.midY);
+ ctx.quadraticCurveTo(filter.x,filter.y,midX,midY);ctx.stroke();
+ ctx.globalCompositeOperation="source-over";
+ return{x:fx,y:fy,midX:midX,midY:midY};
 }
 $("undoBtn").addEventListener("click",function(){
  var prev=undoStack.pop();if(!prev){toast("Undo panna onnum illa");return}
@@ -1096,21 +1245,87 @@ $("saveBtn").addEventListener("click",function(){
  toast("PNG save aayiduchu");
 });
 /* mouse / touch drawing */
-var mouseDown=false,mousePt=null;
-function drawPos(e){
+var mouseDown=false,mouseDrawFilter=null;
+function canvasPos(e,canvas){
  var r=stage.getBoundingClientRect();
- return{x:(e.clientX-r.left)/r.width*drawC.width,y:(e.clientY-r.top)/r.height*drawC.height};
+ return{x:(e.clientX-r.left)/r.width*canvas.width,y:(e.clientY-r.top)/r.height*canvas.height};
 }
 drawC.addEventListener("pointerdown",function(e){
  if(mode!=="draw")return;
- mouseDown=true;pushUndo();mousePt=drawPos(e);strokeTo(mousePt,mousePt);
+ mouseDown=true;pushUndo();mouseDrawFilter=null;
+ mouseDrawFilter=smoothStroke(dctx,null,canvasPos(e,drawC),brushColor,brushSize,erasing,drawC);
  drawC.setPointerCapture&&drawC.setPointerCapture(e.pointerId);
 });
 drawC.addEventListener("pointermove",function(e){
  if(!mouseDown||mode!=="draw")return;
- var p=drawPos(e);strokeTo(mousePt,p);mousePt=p;
+ mouseDrawFilter=smoothStroke(dctx,mouseDrawFilter,canvasPos(e,drawC),brushColor,brushSize,erasing,drawC);
 });
-["pointerup","pointercancel"].forEach(function(ev){drawC.addEventListener(ev,function(){mouseDown=false;mousePt=null})});
+["pointerup","pointercancel"].forEach(function(ev){
+ drawC.addEventListener(ev,function(){mouseDown=false;mouseDrawFilter=null});
+});
+
+/* ---------------- write (notebook) ---------------- */
+var writeC=$("writeCanvas"),paperC=$("paperCanvas");
+var wctx=writeC.getContext("2d"),pctx=paperC.getContext("2d");
+var inkColor="#1D3FAE",penSize=5,writeErasing=false,writeUndoStack=[];
+function drawPaper(){
+ pctx.fillStyle="#F7F1DF";pctx.fillRect(0,0,paperC.width,paperC.height);
+ pctx.strokeStyle="#B9C7D6";pctx.lineWidth=1.5;
+ for(var y=96;y<paperC.height;y+=64){
+  pctx.beginPath();pctx.moveTo(0,y);pctx.lineTo(paperC.width,y);pctx.stroke();
+ }
+ pctx.strokeStyle="rgba(217,48,37,.55)";pctx.lineWidth=2;
+ pctx.beginPath();pctx.moveTo(92,0);pctx.lineTo(92,paperC.height);pctx.stroke();
+}
+drawPaper();
+var INKS=["#1D3FAE","#17181A","#FF5C1C","#0E7C86","#D93025"];
+INKS.forEach(function(c,i){
+ var b=document.createElement("button");
+ b.type="button";b.className="swatch";b.style.background=c;
+ b.setAttribute("aria-label","Ink colour "+c);b.setAttribute("aria-pressed",i===0?"true":"false");
+ b.addEventListener("click",function(){
+  inkColor=c;writeErasing=false;$("writeEraserBtn").setAttribute("aria-pressed","false");
+  $("inkSwatches").querySelectorAll(".swatch").forEach(function(s){s.setAttribute("aria-pressed",s===b?"true":"false")});
+ });
+ $("inkSwatches").appendChild(b);
+});
+$("penRange").addEventListener("input",function(e){penSize=+e.target.value;$("penOut").textContent=penSize+" px"});
+$("writeEraserBtn").addEventListener("click",function(){
+ writeErasing=!writeErasing;this.setAttribute("aria-pressed",String(writeErasing));
+ toast(writeErasing?"Write eraser ON":"Write eraser OFF");
+});
+function writePushUndo(){
+ try{writeUndoStack.push(writeC.toDataURL());if(writeUndoStack.length>20)writeUndoStack.shift()}catch(e){}
+}
+$("writeUndoBtn").addEventListener("click",function(){
+ var prev=writeUndoStack.pop();if(!prev){toast("Undo panna onnum illa");return}
+ var img=new Image();
+ img.onload=function(){wctx.clearRect(0,0,writeC.width,writeC.height);wctx.drawImage(img,0,0)};
+ img.src=prev;
+});
+$("writeClearBtn").addEventListener("click",function(){
+ writePushUndo();wctx.clearRect(0,0,writeC.width,writeC.height);toast("Page clear aayiduchu");
+});
+$("writeSaveBtn").addEventListener("click",function(){
+ var out=document.createElement("canvas");out.width=writeC.width;out.height=writeC.height;
+ var c=out.getContext("2d");c.drawImage(paperC,0,0);c.drawImage(writeC,0,0);
+ var a=document.createElement("a");a.download="codeqor-air-writing.png";a.href=out.toDataURL("image/png");a.click();
+ toast("Writing PNG save aayiduchu");
+});
+var writeMouseDown=false,mouseWriteFilter=null;
+writeC.addEventListener("pointerdown",function(e){
+ if(mode!=="write")return;
+ writeMouseDown=true;writePushUndo();mouseWriteFilter=null;
+ mouseWriteFilter=smoothStroke(wctx,null,canvasPos(e,writeC),inkColor,penSize,writeErasing,writeC);
+ writeC.setPointerCapture&&writeC.setPointerCapture(e.pointerId);
+});
+writeC.addEventListener("pointermove",function(e){
+ if(!writeMouseDown||mode!=="write")return;
+ mouseWriteFilter=smoothStroke(wctx,mouseWriteFilter,canvasPos(e,writeC),inkColor,penSize,writeErasing,writeC);
+});
+["pointerup","pointercancel"].forEach(function(ev){
+ writeC.addEventListener(ev,function(){writeMouseDown=false;mouseWriteFilter=null});
+});
 
 /* ---------------- apps ---------------- */
 var APPS=[
@@ -1183,7 +1398,7 @@ function closeHelp(){$("helpOverlay").hidden=true}
 $("helpSkip").addEventListener("click",closeHelp);
 $("helpStart").addEventListener("click",function(){closeHelp();startCamera()});
 $("helpBtn").addEventListener("click",function(){$("helpOverlay").hidden=false});
-window.addEventListener("resize",function(){smoothX=null;smoothY=null});
+window.addEventListener("resize",function(){handStates.Right.smoothX=null;handStates.Left.smoothX=null});
 setCam("Off","");
 syncErrBoxes();
 })();
