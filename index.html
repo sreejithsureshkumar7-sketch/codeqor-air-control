@@ -311,12 +311,170 @@ input[type=range]{width:100%;accent-color:var(--orange);height:36px;margin:0}
   .key{min-height:46px;font-size:14px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ============================================================
+   v3 — FULL-SCREEN STAGE + MAGIC MODE
+   Camera + tracking fill the whole viewport. Every control is a
+   translucent overlay on top of the video; nothing shrinks it.
+   ============================================================ */
+html,body{height:100%;overflow:hidden}
+body{padding-bottom:0}
+.layout{position:fixed;inset:0;display:block;padding:0;max-width:none;margin:0}
+.stage-wrap{position:absolute;inset:0;min-width:0}
+.stage{
+  position:absolute;inset:0;width:100vw;height:100dvh;
+  aspect-ratio:auto;max-height:none;border:none;border-radius:0;background:#050506;
+}
+.stage.magic-mode{background:radial-gradient(120% 90% at 50% 42%,#1a0f06 0%,#0b0705 46%,#050506 100%)}
+.stage.write-mode{background:#F7F1DF}
+#magicCanvas{z-index:4;display:none;pointer-events:none}
+.stage.magic-mode #magicCanvas{display:block;pointer-events:auto}
+.stage.magic-mode #drawCanvas,.stage.magic-mode #paperCanvas,.stage.magic-mode #writeCanvas{display:none}
+.stage.magic-mode .frame-guide{display:none}
+#skelCanvas{z-index:5}
+.magic-vignette{
+  position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .5s;
+  background:radial-gradient(90% 75% at 50% 45%,transparent 55%,rgba(0,0,0,.55) 100%);
+}
+.stage.magic-mode .magic-vignette{opacity:1}
+.magic-hint{
+  position:absolute;z-index:7;left:50%;top:84px;transform:translateX(-50%);
+  max-width:min(92vw,640px);text-align:center;pointer-events:none;display:none;
+  font-family:"IBM Plex Mono",monospace;font-size:13px;font-weight:600;letter-spacing:.02em;
+  color:#FFE3C2;background:rgba(20,10,2,.62);border:1px solid rgba(255,140,40,.45);
+  border-radius:999px;padding:9px 18px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  text-shadow:0 0 12px rgba(255,120,20,.65);
+}
+.stage.magic-mode .magic-hint{display:block}
+.frame-guide{display:none} /* full screen: kai enga irundhalum track aagum */
+.stage-msg{z-index:8;padding:96px 20px 120px}
+.stage-tag{z-index:7;bottom:auto;top:84px;background:rgba(10,10,11,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#gestureTag{bottom:auto;left:50%;transform:translateX(-50%);max-width:min(92vw,620px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#handTag{right:12px;left:auto;top:auto;bottom:calc(132px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.stage.magic-mode #gestureTag{display:none}
+
+/* top bar overlay */
+.topbar{
+  position:fixed;top:0;left:0;right:0;z-index:60;
+  background:rgba(13,13,14,.68);border-bottom:1px solid rgba(245,240,232,.12);
+  backdrop-filter:blur(16px) saturate(1.2);-webkit-backdrop-filter:blur(16px) saturate(1.2);
+  padding:8px 12px;transition:opacity .45s,transform .45s;
+}
+.pill{background:rgba(23,24,26,.62)}
+.btn{background:rgba(30,31,34,.72)}
+.btn.primary{background:var(--orange)}
+.chip{background:rgba(30,31,34,.72)}
+
+/* bottom mode bar overlay */
+.rail{
+  position:fixed;z-index:60;left:50%;top:auto;transform:translateX(-50%);
+  bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  flex-direction:row;gap:6px;width:min(96vw,640px);
+  background:rgba(13,13,14,.68);border:1px solid rgba(245,240,232,.14);border-radius:20px;
+  padding:7px;backdrop-filter:blur(16px) saturate(1.2);-webkit-backdrop-filter:blur(16px) saturate(1.2);
+  transition:opacity .45s,transform .45s;
+}
+.rail h2,.rail .privacy{display:none}
+.mode-btn{
+  flex:1 1 0;width:auto;min-width:0;flex-direction:column;align-items:center;gap:3px;
+  text-align:center;padding:8px 10px;border-radius:14px;background:transparent;border-color:transparent;
+}
+.mode-btn svg{width:21px;height:21px}
+.mode-btn .t{font-size:12.5px;white-space:nowrap}
+.mode-btn .s{display:none}
+.mode-btn.active{background:rgba(255,92,28,.18);border-color:rgba(255,92,28,.65)}
+.mode-btn[data-mode="magic"].active{background:rgba(255,140,20,.22);border-color:#FF8C1A;box-shadow:0 0 18px rgba(255,120,20,.35)}
+.mode-btn[data-mode="magic"].active svg{color:#FFB347}
+
+/* side panel overlay (never shrinks the camera) */
+.panel{
+  position:fixed;z-index:55;top:74px;right:12px;width:min(340px,calc(100vw - 24px));
+  max-height:calc(100dvh - 176px);overflow:auto;
+  background:rgba(20,20,22,.78);border-color:rgba(245,240,232,.14);
+  backdrop-filter:blur(18px) saturate(1.25);-webkit-backdrop-filter:blur(18px) saturate(1.25);
+  transition:opacity .45s,transform .45s;
+}
+body.panel-closed .panel{opacity:0;pointer-events:none;transform:translateX(calc(100% + 20px))}
+.gesture-list li{background:rgba(30,31,34,.6)}
+.tile{background:rgba(30,31,34,.62)}
+.key{background:rgba(30,31,34,.66)}
+
+/* hint / diagnostics / permission overlays */
+.stage-hint{
+  position:fixed;z-index:50;left:50%;transform:translateX(-50%);
+  bottom:calc(86px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  width:max-content;max-width:min(94vw,780px);margin:0;text-align:center;pointer-events:none;
+  font-size:12.5px;color:var(--bone);background:rgba(10,10,11,.58);border:1px solid rgba(245,240,232,.12);
+  border-radius:999px;padding:7px 16px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  transition:opacity .45s;
+}
+.diag{
+  position:fixed;z-index:52;left:12px;bottom:calc(132px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  width:min(450px,calc(100vw - 24px));max-height:104px;overflow:auto;margin:0;
+  background:rgba(20,20,22,.74);border-color:rgba(245,240,232,.14);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:opacity .45s;
+}
+.perm-help{
+  position:fixed;z-index:52;left:12px;top:74px;width:max-content;max-width:min(400px,calc(100vw - 24px));
+  max-height:calc(100dvh - 220px);overflow:auto;margin:0;
+  background:rgba(20,20,22,.74);border-color:rgba(245,240,232,.14);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:opacity .45s;
+}
+#diagErrWrap{
+  position:fixed;z-index:80;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(680px,calc(100vw - 24px));max-height:calc(100dvh - 40px);overflow:auto;margin:0;
+  background:rgba(20,13,8,.94);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+}
+.hand-cursor{z-index:120}
+.toast{z-index:130;bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.overlay{z-index:140}
+
+/* auto-dim: controls fade away, full screen is just you + magic */
+body.ui-hidden .topbar{opacity:0;pointer-events:none;transform:translateY(-112%)}
+body.ui-hidden .rail{opacity:0;pointer-events:none;transform:translateX(-50%) translateY(140%)}
+body.ui-hidden .panel{opacity:0;pointer-events:none;transform:translateX(calc(100% + 20px))}
+body.ui-hidden .stage-hint,body.ui-hidden .diag,body.ui-hidden .perm-help,
+body.ui-hidden .stage-tag{opacity:0;pointer-events:none}
+
+@media (max-width:760px){
+  .brand small{display:none}
+  .brand{font-size:16px}
+  .topbar{gap:7px;padding:7px 9px}
+  .statusbar{order:0;width:auto;margin-left:0}
+  .statusbar .pill:nth-child(3),.statusbar .pill:nth-child(4){display:none}
+  .pill{padding:5px 8px;font-size:10.5px}
+  .top-actions{margin-left:auto;gap:6px}
+  .top-actions .btn{padding:8px 10px;font-size:12.5px}
+  #flipBtn,#helpBtn{display:none}
+  .panel{
+    top:auto;right:10px;left:10px;width:auto;
+    bottom:calc(84px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    max-height:54dvh;
+  }
+  body.panel-closed .panel,body.ui-hidden .panel{transform:translateY(calc(100% + 110px))}
+  .rail{width:calc(100vw - 16px);max-width:none;padding:6px;gap:3px;border-radius:18px}
+  .mode-btn{padding:7px 2px;border-radius:12px}
+  .mode-btn svg{width:20px;height:20px}
+  .mode-btn .t{font-size:11px}
+  .stage-hint{display:none}
+  .diag{bottom:auto;top:112px;left:10px;width:calc(100vw - 20px);max-height:76px}
+  .perm-help{top:64px;left:10px}
+  .stage-tag{top:64px}
+  #gestureTag{left:10px;transform:none;max-width:calc(100vw - 20px);top:auto;bottom:calc(84px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  #handTag{display:none}
+  .magic-hint{top:198px;font-size:12px;padding:8px 14px}
+  .stage-msg{padding:84px 16px 104px}
+  .tiles{grid-template-columns:1fr 1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  .topbar,.rail,.panel,.stage-hint,.diag,.perm-help,.magic-vignette{transition:none}
+}
 </style>
 </head>
 <body>
 
 <header class="topbar">
-  <div class="brand"><span class="cq">&lt;CQ&gt;</span> AIR CONTROL<small>CODEQOR · TWO-HAND TRACKING</small></div>
+  <div class="brand"><span class="cq">&lt;CQ&gt;</span> AIR CONTROL<small>CODEQOR · FULL SCREEN · MAGIC</small></div>
   <div class="statusbar" aria-live="polite">
     <span class="pill"><span class="dot" id="camDot"></span>Camera <b id="camState">Off</b></span>
     <span class="pill"><span class="dot" id="handDot"></span>Hands <b id="handState">0/2</b></span>
@@ -334,7 +492,11 @@ input[type=range]{width:100%;accent-color:var(--orange);height:36px;margin:0}
     </button>
     <button class="btn" id="fsBtn" type="button" title="Fullscreen">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
-      Full
+      Full Screen
+    </button>
+    <button class="btn" id="toolsBtn" type="button" aria-pressed="true" title="Tools panel kaattu / mara">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M2 14h4"/><path d="M10 8h4"/><path d="M18 16h4"/></svg>
+      Tools
     </button>
     <button class="btn" id="helpBtn" type="button">Eppadi use?</button>
   </div>
@@ -348,9 +510,13 @@ input[type=range]{width:100%;accent-color:var(--orange);height:36px;margin:0}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6.5a1.5 1.5 0 0 0-3 0V11"/><path d="M15 10V4.5a1.5 1.5 0 0 0-3 0V10"/><path d="M12 10.5V6a1.5 1.5 0 0 0-3 0v8"/><path d="M18 8a1.5 1.5 0 0 1 3 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a1.5 1.5 0 0 1 2.12-2.12L5 15"/></svg>
       <span><span class="t">Track</span><div class="s">Kai skeleton live</div></span>
     </button>
+    <button class="mode-btn" type="button" data-mode="magic">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v3"/><path d="M12 19v3"/><path d="M4.9 4.9l2.1 2.1"/><path d="M17 17l2.1 2.1"/><path d="M2 12h3"/><path d="M19 12h3"/><path d="M4.9 19.1L7 17"/><path d="M17 7l2.1-2.1"/><circle cx="12" cy="12" r="3.2"/></svg>
+      <span><span class="t">Magic</span><div class="s">Rings + fire ball</div></span>
+    </button>
     <button class="mode-btn" type="button" data-mode="draw">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
-      <span><span class="t">Air Drawing</span><div class="s">Rendu kaiyum varaiyum</div></span>
+      <span><span class="t">Draw</span><div class="s">Rendu kaiyum varaiyum</div></span>
     </button>
     <button class="mode-btn" type="button" data-mode="write">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
@@ -362,7 +528,7 @@ input[type=range]{width:100%;accent-color:var(--orange);height:36px;margin:0}
     </button>
     <button class="mode-btn" type="button" data-mode="keyboard">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9 14h6"/></svg>
-      <span><span class="t">Air Keyboard</span><div class="s">Kai vachi type pannu</div></span>
+      <span><span class="t">Keyboard</span><div class="s">Kai vachi type pannu</div></span>
     </button>
     <div class="privacy"><b>Private:</b> camera video un device-laye process aagum. Video engayum <b>upload aagadhu</b> — tracking full-a indha browser-laye nadakkum.</div>
   </nav>
@@ -375,12 +541,15 @@ input[type=range]{width:100%;accent-color:var(--orange);height:36px;margin:0}
       <canvas id="paperCanvas" width="1280" height="800"></canvas>
       <canvas id="drawCanvas" width="1280" height="800"></canvas>
       <canvas id="writeCanvas" width="1280" height="800"></canvas>
+      <div class="magic-vignette" aria-hidden="true"></div>
+      <canvas id="magicCanvas"></canvas>
       <canvas id="skelCanvas"></canvas>
+      <div class="magic-hint" id="magicHint" aria-live="polite">Palm open pannu — magic ring varum</div>
       <div class="stage-tag" id="gestureTag">Gesture <b id="gestureTagVal">Rendu kaiyum kaattu</b></div>
       <div class="stage-tag" id="handTag">Hands <b id="handTagVal">R — · L —</b></div>
       <div class="stage-msg" id="stageMsg">
         <div class="big" id="msgTitle">Kai vachi <em>control</em> pannu</div>
-        <p id="msgText">Camera Start press pannu. <b>Rendu kaiyum</b> camera munnadi kaatuna, rendu kai viral points-um live-a track aagum. Draw pannalam, notebook-la <b>write</b> pannalam, app open pannalam, type-um pannalam.</p>
+        <p id="msgText">Camera Start press pannu. <b>Rendu kaiyum</b> camera munnadi kaatuna, rendu kai viral points-um live-a track aagum. Full screen-la track aagum. <b>Magic</b> mode-la palm open panna Doctor Strange ring, rendu kaiyum sertha <b>fire ball</b> varum. Draw, write, app open, type-um pannalam.</p>
         <div class="err-wrap" id="stageErrWrap" hidden>
           <div class="err-head"><b>Error details</b><span>Indha box-a screenshot edu, illana text select panni copy pannu</span>
             <button class="btn" id="stageToggleErrBtn" type="button">Mara</button></div>
@@ -436,7 +605,7 @@ input[type=range]{width:100%;accent-color:var(--orange);height:36px;margin:0}
   </section>
 
   <!-- side panel -->
-  <aside class="panel">
+  <aside class="panel" id="panel">
     <!-- TRACK -->
     <div class="mode-pane" id="pane-track">
       <h3>Live Tracking</h3>
@@ -468,6 +637,29 @@ input[type=range]{width:100%;accent-color:var(--orange);height:36px;margin:0}
         <li data-g="palm"><b>Open palm</b><span>Stop / Menu</span></li>
         <li data-g="thumb"><b>Thumbs up</b><span>Confirm</span></li>
       </ul>
+    </div>
+
+    <!-- MAGIC -->
+    <div class="mode-pane" id="pane-magic" hidden>
+      <h3>Magic Mode</h3>
+      <p class="sub"><b style="color:#FFB347">Palm open pannu — magic ring varum.</b> Rendu palm-um open panna rendu ring, opposite direction-la suthum. <b style="color:#FFB347">Rendu kaiyum serthu vai — fire ball varum.</b> Kaiya slow-a piricha ball perusaagum; fast-a piricha / fist panna blast aagum.</p>
+      <div class="field">
+        <label>Effect intensity <output id="magicStatus">High</output></label>
+        <div class="toggle-row">
+          <button class="chip" id="magicLowBtn" type="button" aria-pressed="false">Low</button>
+          <button class="chip" id="magicHighBtn" type="button" aria-pressed="true">High</button>
+        </div>
+      </div>
+      <ul class="gesture-list">
+        <li><b>Open palm</b><span>Magic ring</span></li>
+        <li><b>Rendu kaiyum serthu</b><span>Fire ball</span></li>
+        <li><b>Slow-a piricha</b><span>Ball charge / perusu</span></li>
+        <li><b>Fast piricha / fist</b><span>Blast</span></li>
+        <li><b>Fist (oru kai)</b><span>Kai suthi fire</span></li>
+        <li><b>Pinch</b><span>Spark burst</span></li>
+        <li><b>Index viral move</b><span>Spark trail</span></li>
+      </ul>
+      <p class="note">Camera illana: mouse / touch <b style="color:var(--bone)">press panni drag</b> panna ring varum. Rendu viral touch panna fire ball varum. Controls konja nerathula maraiyum — full screen magic mattum theriyum. Mouse move / tap panna controls thirumba varum.</p>
     </div>
 
     <!-- DRAW -->
@@ -554,7 +746,9 @@ input[type=range]{width:100%;accent-color:var(--orange);height:36px;margin:0}
       <li><span class="no">3</span><span><b>Pinch</b> (thumb + index viral serthu) panna click aagum — endha kai vachi venaalum app open, letter type pannalam.</span></li>
       <li><span class="no">4</span><span><b>Draw</b> mode-la rendu kaiyum ore nerathula, vera vera colour-la varaiyum. <b>Open palm / fist</b> kaatuna stop aagum.</span></li>
       <li><span class="no">5</span><span><b>Write</b> mode-la notebook page varum. Index viral vachi line-kulla <b>ezhudhu</b>, letter mudinjadhum <b>pinch / fist</b> panni pen lift pannu. Mudinjadhum <b>Save PNG</b>.</span></li>
-      <li><span class="no">6</span><span>Camera illanaalum paravailla — mouse / touch vachum draw, write, type, app open ellame panna mudiyum.</span></li>
+      <li><span class="no">6</span><span><b>Magic mode:</b> <b>palm open pannu — magic ring varum</b> (rendu palm = rendu ring). <b>Rendu kaiyum serthu vai — fire ball varum</b>; slow-a piricha perusaagum, fast-a piricha / fist panna blast. Fist = kai suthi fire, pinch = spark burst, index viral = spark trail.</span></li>
+      <li><span class="no">7</span><span><b>Full Screen</b> button press panna camera full screen aagum. Controls konja nerathula maraiyum; mouse move / tap panna thirumba varum. <b>Tools</b> button panel-a kaattum / maraikkum.</span></li>
+      <li><span class="no">8</span><span>Camera illanaalum paravailla — mouse / touch vachum draw, write, type, app open ellame panna mudiyum.</span></li>
     </ol>
     <div class="row">
       <button class="btn" id="helpSkip" type="button">Skip</button>
@@ -581,6 +775,8 @@ function newHandState(label,color){
  return{label:label,color:color,present:false,lastSeen:0,gesture:"none",gestureLabel:"—",
   pinchRatio:null,pinchActive:false,pinchDown:false,lastPinchAt:0,
   smoothX:null,smoothY:null,lmSmooth:null,drawFilter:null,writeFilter:null,
+  palmX:0,palmY:0,handPx:90,indexX:0,indexY:0,pinchX:0,pinchY:0,
+  ringAlpha:0,ringAngle:Math.random()*6.28,prevIndexX:null,prevIndexY:null,
   cursorEl:$(label==="Right"?"handCursor":"handCursor2")};
 }
 var handStates={Right:newHandState("Right","#FF5C1C"),Left:newHandState("Left","#22D3EE")};
@@ -589,6 +785,7 @@ function resetHand(state){
  state.present=false;state.gesture="none";state.gestureLabel="—";state.pinchRatio=null;
  state.pinchActive=false;state.pinchDown=false;state.smoothX=null;state.smoothY=null;
  state.lmSmooth=null;state.drawFilter=null;state.writeFilter=null;
+ state.prevIndexX=null;state.prevIndexY=null;
  state.cursorEl.style.display="none";
 }
 var toastTimer=null;
@@ -597,6 +794,7 @@ function toast(msg){toastEl.textContent=msg;toastEl.classList.add("show");clearT
 
 /* ---------------- modes ---------------- */
 var hints={
+ magic:"<b>Palm open pannu — magic ring varum</b> · <b>Rendu kaiyum serthu vai — fire ball varum</b> · Fist = fire · Pinch = spark burst.",
  track:"<b>Rendu kaiyum work aagum</b> — Right kai orange, Left kai cyan. <b>Index viral</b> = cursor · <b>Pinch</b> = click · <b>Open palm / Fist</b> = pause. Nalla light irundha tracking smooth-a irukum.",
  draw:"<b>Rendu kaiyum ore nerathula varaiyum</b> — Right kai oru colour, Left kai innoru colour. <b>Index viral move</b> panna varaiyum · <b>Open palm / fist</b> = stop. Mouse / touch-um varaiyum.",
  write:"Notebook page-la <b>index viral vachi ezhudhu</b> · <b>Pinch / fist / open palm</b> = pen lift · Line-kulla slow-a ezhudha letters clean-a varum. Mouse / touch-um ezhudhum.",
@@ -606,11 +804,16 @@ var hints={
 function setMode(m){
  mode=m;
  document.querySelectorAll(".mode-btn").forEach(function(b){b.classList.toggle("active",b.dataset.mode===m)});
- ["track","draw","write","apps","keyboard"].forEach(function(k){$("pane-"+k).hidden=(k!==m)});
+ ["track","magic","draw","write","apps","keyboard"].forEach(function(k){$("pane-"+k).hidden=(k!==m)});
  stage.classList.toggle("write-mode",m==="write");
+ stage.classList.toggle("magic-mode",m==="magic");
  $("stageHint").innerHTML=hints[m];
  handStates.Right.drawFilter=null;handStates.Left.drawFilter=null;
  handStates.Right.writeFilter=null;handStates.Left.writeFilter=null;
+ document.body.classList.remove("panel-closed");
+ var tb=$("toolsBtn");if(tb)tb.setAttribute("aria-pressed","true");
+ if(m==="magic")startMagicLoop();else stopMagicLoop();
+ if(typeof showUI==="function")showUI();
 }
 document.querySelectorAll(".mode-btn").forEach(function(b){b.addEventListener("click",function(){setMode(b.dataset.mode)})});
 
@@ -625,8 +828,9 @@ function showMsg(title,html,showStart){
  $("msgStartBtn").style.display=showStart===false?"none":"";
  $("stageMsg").hidden=false;
  if(typeof syncErrBoxes==="function")syncErrBoxes();
+ if(typeof showUI==="function")showUI();
 }
-function hideMsg(){$("stageMsg").hidden=true;if(typeof syncErrBoxes==="function")syncErrBoxes()}
+function hideMsg(){$("stageMsg").hidden=true;if(typeof syncErrBoxes==="function")syncErrBoxes();if(typeof showUI==="function")showUI()}
 
 /* ---------------- diagnostics ---------------- */
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
@@ -1076,17 +1280,39 @@ function onResults(res){
   }
   var lm=state.lmSmooth;
   var g=classify(lm,state);state.gesture=g[0];state.gestureLabel=g[1];
+  /* magic coordinates (stage px, cover-crop correct via stagePoint) */
+  var palmPts=[0,5,9,13,17].map(function(i3){return stagePoint(lm[i3])});
+  var pcx=0,pcy=0;palmPts.forEach(function(q){pcx+=q.x;pcy+=q.y});
+  pcx/=palmPts.length;pcy/=palmPts.length;
+  if(state.present&&state.ringAlpha>0.02){state.palmX+=(pcx-state.palmX)*0.6;state.palmY+=(pcy-state.palmY)*0.6}
+  else{state.palmX=pcx;state.palmY=pcy}
+  var wristPt=stagePoint(lm[0]),midPt=stagePoint(lm[9]);
+  state.handPx=Math.max(36,Math.sqrt(Math.pow(midPt.x-wristPt.x,2)+Math.pow(midPt.y-wristPt.y,2)));
+  var idxPt=stagePoint(lm[8]),thumbPt=stagePoint(lm[4]);
+  state.indexX=idxPt.x;state.indexY=idxPt.y;
+  state.pinchX=(idxPt.x+thumbPt.x)/2;state.pinchY=(idxPt.y+thumbPt.y)/2;
+  if(mode==="magic"&&(state.gesture==="point"||state.gesture==="move")&&state.prevIndexX!==null){
+   var tvx=state.indexX-state.prevIndexX,tvy=state.indexY-state.prevIndexY;
+   var tsp=Math.sqrt(tvx*tvx+tvy*tvy);
+   if(tsp>7)spawnTrail(state.indexX,state.indexY,tvx,tvy);
+  }
+  state.prevIndexX=state.indexX;state.prevIndexY=state.indexY;
   if(showSkel){
-   sctx.strokeStyle=state.color;sctx.lineWidth=2.5;sctx.lineCap="round";
+   var magicSkel=(mode==="magic");
+   sctx.globalAlpha=magicSkel?0.3:1;
+   sctx.strokeStyle=state.color;sctx.lineWidth=magicSkel?1.1:2.5;sctx.lineCap="round";
    CONNECTIONS.forEach(function(c){
     var a2=stagePoint(lm[c[0]]),b2=stagePoint(lm[c[1]]);
     sctx.beginPath();sctx.moveTo(a2.x,a2.y);sctx.lineTo(b2.x,b2.y);sctx.stroke();
    });
    lm.forEach(function(p,i2){
     var q=stagePoint(p);
-    sctx.beginPath();sctx.arc(q.x,q.y,i2===8?6:3.5,0,Math.PI*2);
+    sctx.beginPath();sctx.arc(q.x,q.y,magicSkel?1.8:(i2===8?6:3.5),0,Math.PI*2);
     sctx.fillStyle=i2===8?state.color:"#F5F0E8";sctx.fill();
    });
+   sctx.globalAlpha=1;
+   if(magicSkel){/* effects shine, skeleton subtle */}
+   else{
    var wrist=stagePoint(lm[0]);
    sctx.font="700 11px 'IBM Plex Mono',monospace";
    var tag=label.toUpperCase(),tw=sctx.measureText(tag).width+12;
@@ -1094,6 +1320,7 @@ function onResults(res){
    sctx.beginPath();sctx.rect(wrist.x-tw/2,wrist.y+10,tw,18);sctx.fill();
    sctx.fillStyle=state.color;sctx.textAlign="center";
    sctx.fillText(tag,wrist.x,wrist.y+23);
+   }
   }
   /* cursor: index tip, sensitivity-expanded across the whole viewport.
      Adaptive smoothing + deadzone: slow move = steady, fast move = quick. */
@@ -1109,7 +1336,7 @@ function onResults(res){
    var alpha=ad>140?0.65:ad>50?0.5:0.32;
    state.smoothX+=dx*alpha;state.smoothY+=dy*alpha;
   }
-  state.cursorEl.style.display="block";
+  state.cursorEl.style.display=(mode==="magic")?"none":"block";
   state.cursorEl.style.left=state.smoothX+"px";
   state.cursorEl.style.top=state.smoothY+"px";
   state.cursorEl.classList.toggle("pinching",state.gesture==="pinch");
@@ -1126,7 +1353,7 @@ function clickableAt(x,y){
  hideCursors();
  var el=document.elementFromPoint(x,y);
  ["Right","Left"].forEach(function(k){
-  if(handStates[k].present)handStates[k].cursorEl.style.display="block";
+  if(handStates[k].present&&mode!=="magic")handStates[k].cursorEl.style.display="block";
  });
  if(!el)return null;
  return el.closest?el.closest("button,a.tile,a.btn,.key,input,textarea,select"):null;
@@ -1150,13 +1377,14 @@ function handleGestureAction(state,lm,x,y,allowScroll){
    inkColor,penSize,writeErasing,writeC);
  }else if(state.gesture!=="point"){state.writeFilter=null}
  /* two-finger scroll (oru kai mattum, double scroll aagadhu) */
- if(allowScroll&&state.gesture==="two"&&mode!=="draw"&&mode!=="write"){
+ if(allowScroll&&state.gesture==="two"&&mode!=="draw"&&mode!=="write"&&mode!=="magic"){
   var dy=(lm[8].y-0.5)*14;
   if(Math.abs(dy)>2)window.scrollBy(0,dy);
  }
  /* pinch click: oru pinch = oru click, endha kaiyum */
  if(state.gesture==="pinch"&&!state.pinchDown){
   state.pinchDown=true;
+  if(mode==="magic")spawnMagicBurst(state.pinchX,state.pinchY,0.55);
   if(now-state.lastPinchAt>550){
    state.lastPinchAt=now;
    var el=clickableAt(x,y);
@@ -1169,6 +1397,440 @@ function handleGestureAction(state,lm,x,y,allowScroll){
   state.pinchDown=false;
  }
 }
+
+/* ---------------- MAGIC MODE ----------------
+   Doctor Strange rings (open palm), fire ball (rendu kaiyum serthu),
+   fist fire, pinch spark burst, index spark trail.
+   Additive glow canvas, capped particles, auto quality drop. */
+var magicC=$("magicCanvas"),mctx=magicC.getContext("2d");
+var magicIntensity="high",magicQuality=1,magicAutoReduced=false;
+var magicParticles=[],magicWaves=[],magicFlashes=[];
+var magicRaf=null,magicLastT=0,magicFpsEma=60,magicQualityAt=0,magicStatusAt=0;
+var fireball={active:false,charge:0,x:0,y:0,r:42,alpha:0,prevDist:null,cooldownUntil:0};
+var pointerMagic={pointers:{},ringAlpha:0,ringAngle:0,x:0,y:0,fireActive:false,fireCharge:0,fireX:0,fireY:0,fireR:44,lastX:null,lastY:null};
+var magicHintShown="";
+function magicCap(){return Math.round((magicIntensity==="high"?650:320)*magicQuality)}
+function magicScale(){return (magicIntensity==="high"?1:0.55)*magicQuality}
+function qCount(n){return Math.max(1,Math.round(n*magicScale()))}
+function addParticle(p){
+ if(magicParticles.length>=magicCap())magicParticles.splice(0,magicParticles.length-magicCap()+1);
+ magicParticles.push(p);
+}
+function spawnSpark(x,y,vx,vy,life,size,color){
+ addParticle({type:"spark",x:x,y:y,vx:vx,vy:vy,life:life,max:life,size:size,color:color||"#FFB347"});
+}
+function spawnTrail(x,y,vx,vy){
+ var n=qCount(3),i;
+ for(i=0;i<n;i++){
+  spawnSpark(x+(Math.random()-0.5)*8,y+(Math.random()-0.5)*8,
+   -vx*1.6+(Math.random()-0.5)*90,-vy*1.6+(Math.random()-0.5)*90-30,
+   0.35+Math.random()*0.4,1.4+Math.random()*1.8,Math.random()<0.4?"#FFE1A8":"#FF8C1A");
+ }
+}
+function spawnMagicBurst(x,y,power){
+ var n=qCount(Math.round(52*power)),i,a,sp;
+ for(i=0;i<n;i++){
+  a=Math.random()*Math.PI*2;sp=(90+Math.random()*340)*power;
+  spawnSpark(x,y,Math.cos(a)*sp,Math.sin(a)*sp-40,0.4+Math.random()*0.65,
+   1.5+Math.random()*2.2,Math.random()<0.35?"#FFF0D0":(Math.random()<0.5?"#FFB347":"#FF6A00"));
+ }
+ magicWaves.push({x:x,y:y,r:8,vr:340*power+120,alpha:0.9,width:3});
+ magicWaves.push({x:x,y:y,r:3,vr:190*power+70,alpha:0.8,width:1.6});
+ magicFlashes.push({x:x,y:y,r:90*power+30,alpha:0.75});
+}
+function spawnFlame(x,y,radius,heat){
+ var a=Math.random()*Math.PI*2,rr=Math.sqrt(Math.random())*radius*0.82;
+ addParticle({type:"flame",x:x+Math.cos(a)*rr,y:y+Math.sin(a)*rr*0.9,
+  vx:(Math.random()-0.5)*46,vy:-(55+Math.random()*130)*(0.7+heat*0.7),
+  life:0.4+Math.random()*0.55,max:0.95,size:(5+Math.random()*11)*(0.7+heat*0.6),
+  seed:Math.random()*10});
+}
+function ringCircle(x,y,r,width,color,alpha){
+ mctx.beginPath();mctx.arc(x,y,r,0,Math.PI*2);
+ mctx.lineWidth=width;mctx.strokeStyle=color;mctx.globalAlpha=alpha;mctx.stroke();
+ mctx.globalAlpha=1;
+}
+function drawMagicRing(x,y,R,angle,alpha,dir){
+ if(alpha<=0.015||R<8)return;
+ var t=performance.now()/1000;
+ R=R*(0.7+0.3*alpha)*(1+Math.sin(t*2.4+dir)*0.012);
+ var lw=Math.max(1.2,R/72);
+ /* halo */
+ var halo=mctx.createRadialGradient(x,y,R*0.15,x,y,R*1.6);
+ halo.addColorStop(0,"rgba(255,130,15,"+(0.16*alpha)+")");
+ halo.addColorStop(0.62,"rgba(255,100,0,"+(0.08*alpha)+")");
+ halo.addColorStop(1,"rgba(255,90,0,0)");
+ mctx.globalAlpha=1;mctx.fillStyle=halo;
+ mctx.beginPath();mctx.arc(x,y,R*1.6,0,Math.PI*2);mctx.fill();
+ mctx.save();
+ mctx.shadowColor="rgba(255,120,10,0.9)";mctx.shadowBlur=18*alpha;
+ ringCircle(x,y,R,lw*1.7,"#FF7A00",0.95*alpha);
+ ringCircle(x,y,R*0.925,lw,"#FFC46B",0.9*alpha);
+ mctx.shadowBlur=0;
+ ringCircle(x,y,R*0.78,lw*1.25,"#FF8C1A",0.85*alpha);
+ ringCircle(x,y,R*0.575,lw,"#FFB347",0.8*alpha);
+ ringCircle(x,y,R*0.36,lw*0.8,"#FF9A2E",0.55*alpha);
+ /* outer tick / rune marks, rotating with the ring */
+ var i,a,c,s;
+ mctx.lineCap="round";
+ for(i=0;i<48;i++){
+  a=angle*dir+i*(Math.PI*2/48);c=Math.cos(a);s=Math.sin(a);
+  var long=(i%4===0),r1=R*(long?0.965:0.985),r2=R*(long?1.075:1.035);
+  mctx.beginPath();mctx.moveTo(x+c*r1,y+s*r1);mctx.lineTo(x+c*r2,y+s*r2);
+  mctx.lineWidth=lw*(long?1.5:0.9);
+  mctx.strokeStyle=long?"#FFE1A8":"#FF8C1A";mctx.globalAlpha=(long?0.95:0.65)*alpha;mctx.stroke();
+ }
+ /* glyph-like marks between the circles, counter-rotating */
+ for(i=0;i<24;i++){
+  a=-angle*0.72*dir+i*(Math.PI*2/24);
+  var gx=x+Math.cos(a)*R*0.85,gy=y+Math.sin(a)*R*0.85,gs=R*0.045;
+  mctx.save();mctx.translate(gx,gy);mctx.rotate(a+Math.PI/2);
+  mctx.strokeStyle="#FFD9A0";mctx.fillStyle="#FFD9A0";
+  mctx.lineWidth=Math.max(1,lw*0.8);mctx.globalAlpha=0.9*alpha;
+  var kind=i%4;
+  mctx.beginPath();
+  if(kind===0){mctx.moveTo(-gs,gs);mctx.lineTo(0,-gs);mctx.lineTo(gs,gs)}
+  else if(kind===1){mctx.moveTo(0,-gs);mctx.lineTo(0,gs);mctx.moveTo(-gs*0.7,0);mctx.lineTo(gs*0.7,0)}
+  else if(kind===2){mctx.arc(0,0,gs*0.75,0.4,Math.PI*1.55)}
+  else{mctx.moveTo(-gs,-gs*0.6);mctx.lineTo(gs,-gs*0.6);mctx.moveTo(-gs,gs*0.6);mctx.lineTo(gs*0.4,gs*0.6)}
+  mctx.stroke();mctx.restore();
+ }
+ mctx.globalAlpha=1;
+ /* broken arc segments */
+ for(i=0;i<3;i++){
+  var start=angle*1.45*dir+i*(Math.PI*2/3);
+  mctx.beginPath();mctx.arc(x,y,R*0.68,start,start+Math.PI*0.42);
+  mctx.lineWidth=lw*2.1;mctx.strokeStyle="#FFA63D";mctx.globalAlpha=0.75*alpha;mctx.stroke();
+  mctx.beginPath();mctx.arc(x,y,R*0.465,-angle*1.2*dir+i*(Math.PI*2/3),-angle*1.2*dir+i*(Math.PI*2/3)+Math.PI*0.3);
+  mctx.lineWidth=lw*1.4;mctx.strokeStyle="#FFC46B";mctx.globalAlpha=0.65*alpha;mctx.stroke();
+ }
+ mctx.globalAlpha=1;
+ /* inner rotating star pattern */
+ var pts=[],j;
+ for(j=0;j<6;j++){
+  a=-angle*dir+j*(Math.PI/3);
+  pts.push([x+Math.cos(a)*R*0.56,y+Math.sin(a)*R*0.56]);
+ }
+ mctx.beginPath();
+ [0,2,4,1,3,5,0].forEach(function(k,idx2){
+  if(idx2===0)mctx.moveTo(pts[k][0],pts[k][1]);else mctx.lineTo(pts[k][0],pts[k][1]);
+ });
+ mctx.lineWidth=lw;mctx.strokeStyle="#FFB347";mctx.globalAlpha=0.7*alpha;mctx.stroke();
+ mctx.beginPath();
+ for(j=0;j<3;j++){
+  a=angle*0.85*dir+j*(Math.PI*2/3)-Math.PI/2;
+  var px=x+Math.cos(a)*R*0.34,py=y+Math.sin(a)*R*0.34;
+  if(j===0)mctx.moveTo(px,py);else mctx.lineTo(px,py);
+ }
+ mctx.closePath();mctx.strokeStyle="#FFE1A8";mctx.globalAlpha=0.6*alpha;mctx.stroke();
+ mctx.globalAlpha=1;
+ ringCircle(x,y,R*0.1,lw,"#FFE9C4",0.85*alpha);
+ mctx.restore();
+}
+function drawFireball(x,y,r,charge,alpha,t){
+ if(alpha<=0.015||r<4)return;
+ var pulse=1+Math.sin(t*7)*0.045+Math.sin(t*13.7)*0.03;
+ r=r*pulse;
+ var glow=mctx.createRadialGradient(x,y,r*0.1,x,y,r*2.7);
+ glow.addColorStop(0,"rgba(255,190,80,"+(0.5*alpha)+")");
+ glow.addColorStop(0.4,"rgba(255,110,0,"+(0.28*alpha)+")");
+ glow.addColorStop(1,"rgba(255,80,0,0)");
+ mctx.fillStyle=glow;mctx.globalAlpha=1;
+ mctx.beginPath();mctx.arc(x,y,r*2.7,0,Math.PI*2);mctx.fill();
+ /* flame tongues */
+ var layer,i,a,rr;
+ for(layer=0;layer<3;layer++){
+  var base=r*(1-layer*0.26);
+  mctx.beginPath();
+  for(i=0;i<=30;i++){
+   a=i/30*Math.PI*2;
+   rr=base*(1+0.17*Math.sin(a*5+t*(8+layer*2.5)+layer*2)+0.11*Math.sin(a*9-t*12+layer));
+   var fx=x+Math.cos(a)*rr,fy=y+Math.sin(a)*rr-rr*0.1;
+   if(i===0)mctx.moveTo(fx,fy);else mctx.lineTo(fx,fy);
+  }
+  mctx.closePath();
+  mctx.fillStyle=layer===0?"rgba(255,92,0,"+(0.62*alpha)+")":
+   layer===1?"rgba(255,158,20,"+(0.72*alpha)+")":"rgba(255,214,110,"+(0.85*alpha)+")";
+  mctx.fill();
+ }
+ var core=mctx.createRadialGradient(x,y-r*0.12,1,x,y,r*0.62);
+ core.addColorStop(0,"rgba(255,252,235,"+(0.98*alpha)+")");
+ core.addColorStop(0.45,"rgba(255,220,130,"+(0.9*alpha)+")");
+ core.addColorStop(1,"rgba(255,160,30,0)");
+ mctx.fillStyle=core;
+ mctx.beginPath();mctx.arc(x,y,r*0.62,0,Math.PI*2);mctx.fill();
+ /* orbiting embers */
+ for(i=0;i<10;i++){
+  a=t*(1.6+charge)+i*(Math.PI*2/10);
+  var er=r*(1.18+0.14*Math.sin(t*3+i*1.7));
+  mctx.beginPath();mctx.arc(x+Math.cos(a)*er,y+Math.sin(a)*er*0.92,1.6+charge*1.6,0,Math.PI*2);
+  mctx.fillStyle="rgba(255,196,107,"+(0.85*alpha)+")";mctx.fill();
+ }
+}
+function burstFireball(x,y,charge){
+ spawnMagicBurst(x,y,1.15+charge*1.5);
+ var i,n=qCount(46);
+ for(i=0;i<n;i++)spawnFlame(x,y,52+charge*70,1);
+ fireball.active=false;fireball.charge=0;fireball.alpha=0;fireball.prevDist=null;
+ fireball.cooldownUntil=performance.now()+950;
+ toast("Fire ball blast!");
+}
+function updateFireball(dt,now){
+ var R=handStates.Right,L=handStates.Left;
+ var both=R.present&&L.present;
+ if(both){
+  var dx=L.palmX-R.palmX,dy=L.palmY-R.palmY;
+  var d=Math.sqrt(dx*dx+dy*dy);
+  var avg=Math.max(52,(R.handPx+L.handPx)/2);
+  var ratio=d/avg;
+  var vel=(fireball.prevDist===null||dt<=0)?0:(d-fireball.prevDist)/dt;
+  var midX=(R.palmX+L.palmX)/2,midY=(R.palmY+L.palmY)/2;
+  if(!fireball.active&&now>fireball.cooldownUntil&&ratio<2.4&&
+     R.gesture!=="fist"&&L.gesture!=="fist"){
+   fireball.active=true;fireball.charge=Math.max(fireball.charge,0.2);
+   fireball.x=midX;fireball.y=midY;fireball.r=40;
+  }
+  if(fireball.active){
+   fireball.alpha=Math.min(1,fireball.alpha+dt*4.5);
+   fireball.x+=(midX-fireball.x)*Math.min(1,dt*9);
+   fireball.y+=(midY-fireball.y)*Math.min(1,dt*9);
+   if((R.gesture==="fist"||L.gesture==="fist")&&fireball.charge>0.32){
+    burstFireball(fireball.x,fireball.y,fireball.charge);
+   }else if(vel>880&&ratio>2.55&&fireball.charge>0.3){
+    burstFireball(fireball.x,fireball.y,fireball.charge);
+   }else if(ratio>4.7){
+    if(fireball.charge>0.45)burstFireball(fireball.x,fireball.y,fireball.charge);
+    else{fireball.active=false;fireball.charge=0}
+   }else{
+    fireball.charge=Math.min(1,fireball.charge+dt*(ratio<2.4?0.55:0.3));
+    var target=Math.min(122,30+fireball.charge*50+Math.max(0,d-avg*1.35)*0.17);
+    fireball.r+=(target-fireball.r)*Math.min(1,dt*5);
+    var n=qCount(3+Math.round(fireball.charge*5)),i;
+    for(i=0;i<n;i++)spawnFlame(fireball.x,fireball.y,fireball.r,fireball.charge);
+    if(Math.random()<0.6*magicScale())
+     spawnSpark(fireball.x+(Math.random()-0.5)*fireball.r,fireball.y+(Math.random()-0.5)*fireball.r,
+      (Math.random()-0.5)*160,-60-Math.random()*160,0.5+Math.random()*0.5,1.8,"#FFC46B");
+   }
+  }
+  fireball.prevDist=d;
+ }else{
+  fireball.prevDist=null;
+  if(fireball.active){
+   fireball.alpha-=dt*2.4;fireball.charge=Math.max(0,fireball.charge-dt*0.5);
+   fireball.r*=Math.max(0,1-dt*1.6);
+   if(fireball.alpha<=0){fireball.active=false;fireball.charge=0;fireball.alpha=0}
+  }
+ }
+}
+function pointerList(){
+ return Object.keys(pointerMagic.pointers).map(function(k){return pointerMagic.pointers[k]});
+}
+function updatePointerMagic(dt){
+ var pts=pointerList();
+ if(pts.length===1){
+  pointerMagic.fireActive=false;pointerMagic.fireCharge=0;
+  pointerMagic.x+=(pts[0].x-pointerMagic.x)*Math.min(1,dt*14);
+  pointerMagic.y+=(pts[0].y-pointerMagic.y)*Math.min(1,dt*14);
+  pointerMagic.ringAlpha=Math.min(1,pointerMagic.ringAlpha+dt*5);
+ }else if(pts.length>=2){
+  pointerMagic.ringAlpha=Math.max(0,pointerMagic.ringAlpha-dt*4);
+  pointerMagic.fireActive=true;
+  var mx=(pts[0].x+pts[1].x)/2,my=(pts[0].y+pts[1].y)/2;
+  var d=Math.sqrt(Math.pow(pts[1].x-pts[0].x,2)+Math.pow(pts[1].y-pts[0].y,2));
+  pointerMagic.fireX=mx;pointerMagic.fireY=my;
+  pointerMagic.fireCharge=Math.min(1,pointerMagic.fireCharge+dt*0.55);
+  pointerMagic.fireR=Math.min(118,36+pointerMagic.fireCharge*48+d*0.09);
+  var n=qCount(4),i;
+  for(i=0;i<n;i++)spawnFlame(mx,my,pointerMagic.fireR,pointerMagic.fireCharge);
+ }else{
+  pointerMagic.ringAlpha=Math.max(0,pointerMagic.ringAlpha-dt*3.4);
+  pointerMagic.fireActive=false;pointerMagic.fireCharge=0;
+ }
+ pointerMagic.ringAngle+=dt*1.15;
+}
+function magicHintUpdate(){
+ var R=handStates.Right,L=handStates.Left,text;
+ if(fireball.active&&fireball.charge>0.75)text="Fire ball full charge! Fast-a piricha / fist panna BLAST";
+ else if(fireball.active)text="Fire ball charge aagudhu — kaiya slow-a piri, ball perusaagum";
+ else if(pointerMagic.fireActive)text="Fire ball charge aagudhu — viral piricha blast";
+ else if(pointerMagic.ringAlpha>0.4)text="Magic ring! Drag panna ring move aagum";
+ else if(R.present&&L.present)text="Rendu kaiyum serthu vai — fire ball varum";
+ else if((R.present&&R.gesture==="palm")||(L.present&&L.gesture==="palm"))text="Magic ring! Innoru palm-um open panna rendu ring varum";
+ else if((R.present&&R.gesture==="fist")||(L.present&&L.gesture==="fist"))text="Kai suthi fire! Palm open panna ring varum";
+ else if(R.present||L.present)text="Palm open pannu — magic ring varum";
+ else text="Palm open pannu — magic ring varum · Rendu kaiyum serthu vai — fire ball varum";
+ if(text!==magicHintShown){magicHintShown=text;$("magicHint").textContent=text}
+}
+function magicFrame(now){
+ if(mode!=="magic"){magicRaf=null;return}
+ magicRaf=requestAnimationFrame(magicFrame);
+ var dt=Math.min(0.05,Math.max(0.001,(now-magicLastT)/1000));
+ magicLastT=now;
+ var t=now/1000;
+ magicFpsEma+=(1/dt-magicFpsEma)*0.05;
+ if(now-magicQualityAt>2200){
+  magicQualityAt=now;
+  if(magicFpsEma<27&&magicQuality>0.55){magicQuality=0.55;magicAutoReduced=true}
+  else if(magicFpsEma>52&&magicAutoReduced&&magicQuality<1){magicQuality=0.8}
+ }
+ if(now-magicStatusAt>600){
+  magicStatusAt=now;
+  $("magicStatus").textContent=(magicIntensity==="high"?"High":"Low")+
+   (magicAutoReduced?" · auto-reduce":"")+" · "+Math.round(magicFpsEma)+" FPS";
+ }
+ var r=stage.getBoundingClientRect();
+ var dpr=Math.min(window.devicePixelRatio||1,magicIntensity==="high"?1.5:1);
+ if(magicC.width!==Math.round(r.width*dpr)||magicC.height!==Math.round(r.height*dpr)){
+  magicC.width=Math.round(r.width*dpr);magicC.height=Math.round(r.height*dpr);
+ }
+ mctx.setTransform(dpr,0,0,dpr,0,0);
+ mctx.clearRect(0,0,r.width,r.height);
+ mctx.globalCompositeOperation="lighter";
+ mctx.lineCap="round";
+ updateFireball(dt,now);
+ updatePointerMagic(dt);
+ /* hand rings + fist fire */
+ ["Right","Left"].forEach(function(k){
+  var st=handStates[k],dir=(k==="Right")?1:-1;
+  if(typeof st.fistAlpha!=="number")st.fistAlpha=0;
+  var ringTarget=(st.present&&st.gesture==="palm")?1:0;
+  if(fireball.active)ringTarget*=0.35;
+  st.ringAlpha+=(ringTarget-st.ringAlpha)*Math.min(1,dt*(ringTarget>st.ringAlpha?5:3.4));
+  st.ringAngle+=dt*dir*(0.85+st.ringAlpha*0.75);
+  var fistTarget=(st.present&&st.gesture==="fist"&&!fireball.active)?1:0;
+  st.fistAlpha+=(fistTarget-st.fistAlpha)*Math.min(1,dt*5);
+  if(st.ringAlpha>0.02){
+   var R=Math.max(74,Math.min(235,st.handPx*1.72));
+   drawMagicRing(st.palmX,st.palmY,R,st.ringAngle,st.ringAlpha,dir);
+   if(Math.random()<0.85*magicScale()*st.ringAlpha){
+    var a=Math.random()*Math.PI*2;
+    spawnSpark(st.palmX+Math.cos(a)*R,st.palmY+Math.sin(a)*R,
+     -Math.sin(a)*dir*(70+Math.random()*110)+Math.cos(a)*36,
+     Math.cos(a)*dir*(70+Math.random()*110)+Math.sin(a)*36-24,
+     0.4+Math.random()*0.5,1.5+Math.random()*1.6,"#FFB347");
+   }
+  }
+  if(st.fistAlpha>0.03){
+   var fr=Math.max(40,st.handPx*0.72);
+   var fg=mctx.createRadialGradient(st.palmX,st.palmY,2,st.palmX,st.palmY,fr*1.9);
+   fg.addColorStop(0,"rgba(255,170,60,"+(0.42*st.fistAlpha)+")");
+   fg.addColorStop(1,"rgba(255,90,0,0)");
+   mctx.fillStyle=fg;mctx.beginPath();mctx.arc(st.palmX,st.palmY,fr*1.9,0,Math.PI*2);mctx.fill();
+   var n=qCount(3),i;
+   for(i=0;i<n;i++)spawnFlame(st.palmX,st.palmY,fr,0.75);
+  }
+ });
+ /* pointer fallback ring / fire ball */
+ if(pointerMagic.ringAlpha>0.02)
+  drawMagicRing(pointerMagic.x,pointerMagic.y,Math.min(150,Math.max(86,r.width*0.11)),
+   pointerMagic.ringAngle,pointerMagic.ringAlpha,1);
+ if(fireball.active||fireball.alpha>0.02)
+  drawFireball(fireball.x,fireball.y,fireball.r,fireball.charge,fireball.alpha,t);
+ if(pointerMagic.fireActive)
+  drawFireball(pointerMagic.fireX,pointerMagic.fireY,pointerMagic.fireR,pointerMagic.fireCharge,1,t);
+ /* particles */
+ var i,p;
+ for(i=magicParticles.length-1;i>=0;i--){
+  p=magicParticles[i];p.life-=dt;
+  if(p.life<=0){magicParticles.splice(i,1);continue}
+  if(p.type==="flame"){
+   p.vy-=150*dt;p.vx+=Math.sin(t*9+p.seed)*38*dt;
+   p.x+=p.vx*dt;p.y+=p.vy*dt;
+   var lr=Math.max(0,p.life/p.max);
+   mctx.beginPath();mctx.arc(p.x,p.y,Math.max(0.6,p.size*lr),0,Math.PI*2);
+   mctx.fillStyle=lr>0.66?"rgba(255,214,110,"+(0.75*lr)+")":
+    lr>0.33?"rgba(255,140,20,"+(0.7*lr)+")":"rgba(255,80,0,"+(0.55*lr)+")";
+   mctx.fill();
+  }else{
+   p.vy+=250*dt;p.vx*=Math.max(0,1-dt*1.4);p.vy*=Math.max(0,1-dt*0.7);
+   p.x+=p.vx*dt;p.y+=p.vy*dt;
+   var sa=Math.max(0,p.life/p.max);
+   mctx.beginPath();mctx.moveTo(p.x-p.vx*0.02,p.y-p.vy*0.02);mctx.lineTo(p.x,p.y);
+   mctx.lineWidth=p.size;mctx.strokeStyle=p.color;mctx.globalAlpha=sa;mctx.stroke();
+   mctx.globalAlpha=1;
+  }
+ }
+ for(i=magicWaves.length-1;i>=0;i--){
+  var w=magicWaves[i];w.r+=w.vr*dt;w.alpha-=dt*1.9;
+  if(w.alpha<=0){magicWaves.splice(i,1);continue}
+  ringCircle(w.x,w.y,w.r,w.width,"#FFB347",Math.min(0.9,w.alpha));
+  ringCircle(w.x,w.y,w.r*0.82,1.2,"#FF7A00",Math.min(0.6,w.alpha*0.7));
+ }
+ for(i=magicFlashes.length-1;i>=0;i--){
+  var f=magicFlashes[i];f.alpha-=dt*3.2;f.r+=dt*130;
+  if(f.alpha<=0){magicFlashes.splice(i,1);continue}
+  var fgrad=mctx.createRadialGradient(f.x,f.y,1,f.x,f.y,f.r);
+  fgrad.addColorStop(0,"rgba(255,240,205,"+(0.65*f.alpha)+")");
+  fgrad.addColorStop(0.5,"rgba(255,150,40,"+(0.3*f.alpha)+")");
+  fgrad.addColorStop(1,"rgba(255,100,0,0)");
+  mctx.fillStyle=fgrad;mctx.beginPath();mctx.arc(f.x,f.y,f.r,0,Math.PI*2);mctx.fill();
+ }
+ mctx.globalCompositeOperation="source-over";
+ mctx.globalAlpha=1;
+ magicHintUpdate();
+}
+function startMagicLoop(){
+ if(magicRaf||document.hidden)return;
+ magicLastT=performance.now();magicQualityAt=magicLastT;magicStatusAt=0;
+ magicRaf=requestAnimationFrame(magicFrame);
+}
+function stopMagicLoop(){
+ if(magicRaf)cancelAnimationFrame(magicRaf);
+ magicRaf=null;magicParticles=[];magicWaves=[];magicFlashes=[];
+ fireball.active=false;fireball.charge=0;fireball.alpha=0;fireball.prevDist=null;
+ pointerMagic.pointers={};pointerMagic.ringAlpha=0;pointerMagic.fireActive=false;pointerMagic.fireCharge=0;
+ handStates.Right.ringAlpha=0;handStates.Left.ringAlpha=0;
+ mctx.clearRect(0,0,magicC.width,magicC.height);
+}
+document.addEventListener("visibilitychange",function(){
+ if(document.hidden){if(magicRaf)cancelAnimationFrame(magicRaf);magicRaf=null}
+ else if(mode==="magic")startMagicLoop();
+});
+function setMagicIntensity(v){
+ magicIntensity=v;magicQuality=1;magicAutoReduced=false;
+ $("magicLowBtn").setAttribute("aria-pressed",String(v==="low"));
+ $("magicHighBtn").setAttribute("aria-pressed",String(v==="high"));
+ $("magicStatus").textContent=v==="high"?"High":"Low";
+ toast(v==="high"?"Magic effects High":"Magic effects Low — smooth-a irukum");
+}
+$("magicLowBtn").addEventListener("click",function(){setMagicIntensity("low")});
+$("magicHighBtn").addEventListener("click",function(){setMagicIntensity("high")});
+/* mouse / touch fallback: press-drag = ring, two-touch = fire ball */
+function magicPointerPos(e){
+ var r=stage.getBoundingClientRect();
+ return{x:e.clientX-r.left,y:e.clientY-r.top};
+}
+magicC.addEventListener("pointerdown",function(e){
+ if(mode!=="magic")return;
+ var pos=magicPointerPos(e);
+ pointerMagic.pointers[e.pointerId]=pos;
+ if(pointerList().length===1){pointerMagic.x=pos.x;pointerMagic.y=pos.y;pointerMagic.lastX=pos.x;pointerMagic.lastY=pos.y}
+ if(magicC.setPointerCapture)try{magicC.setPointerCapture(e.pointerId)}catch(err){}
+ e.preventDefault();
+});
+magicC.addEventListener("pointermove",function(e){
+ if(mode!=="magic"||!pointerMagic.pointers[e.pointerId])return;
+ var pos=magicPointerPos(e);
+ pointerMagic.pointers[e.pointerId]=pos;
+ if(pointerList().length===1&&pointerMagic.lastX!==null){
+  var vx=pos.x-pointerMagic.lastX,vy=pos.y-pointerMagic.lastY;
+  if(Math.sqrt(vx*vx+vy*vy)>8)spawnTrail(pos.x,pos.y,vx*0.14,vy*0.14);
+ }
+ pointerMagic.lastX=pos.x;pointerMagic.lastY=pos.y;
+});
+function magicPointerEnd(e){
+ if(!pointerMagic.pointers[e.pointerId])return;
+ var wasTwo=pointerList().length>=2;
+ var pos=pointerMagic.pointers[e.pointerId];
+ delete pointerMagic.pointers[e.pointerId];
+ if(wasTwo&&pointerMagic.fireCharge>0.3)
+  spawnMagicBurst(pointerMagic.fireX,pointerMagic.fireY,0.9+pointerMagic.fireCharge*1.3);
+ else if(!wasTwo&&pointerMagic.ringAlpha>0.35)
+  spawnMagicBurst(pos.x,pos.y,0.5);
+ pointerMagic.lastX=null;pointerMagic.lastY=null;
+}
+magicC.addEventListener("pointerup",magicPointerEnd);
+magicC.addEventListener("pointercancel",magicPointerEnd);
 
 /* ---------------- drawing ---------------- */
 var brushColor="#FF5C1C",leftBrushColor="#2DD4BF",brushSize=8,erasing=false,undoStack=[];
@@ -1231,7 +1893,7 @@ function smoothStroke(ctx,filter,pt,color,sizePx,erase,canvas){
 $("undoBtn").addEventListener("click",function(){
  var prev=undoStack.pop();if(!prev){toast("Undo panna onnum illa");return}
  var img=new Image();
- img.onload=function(){dctx.clearRect(0,0,drawC.width,drawC.height);dctx.drawImage(img,0,0)};
+ img.onload=function(){dctx.clearRect(0,0,drawC.width,drawC.height);dctx.drawImage(img,0,0,drawC.width,drawC.height)};
  img.src=prev;
 });
 $("clearBtn").addEventListener("click",function(){
@@ -1300,7 +1962,7 @@ function writePushUndo(){
 $("writeUndoBtn").addEventListener("click",function(){
  var prev=writeUndoStack.pop();if(!prev){toast("Undo panna onnum illa");return}
  var img=new Image();
- img.onload=function(){wctx.clearRect(0,0,writeC.width,writeC.height);wctx.drawImage(img,0,0)};
+ img.onload=function(){wctx.clearRect(0,0,writeC.width,writeC.height);wctx.drawImage(img,0,0,writeC.width,writeC.height)};
  img.src=prev;
 });
 $("writeClearBtn").addEventListener("click",function(){
@@ -1394,11 +2056,71 @@ $("skelChip").addEventListener("click",function(){
  this.textContent=showSkel?"Skeleton ON":"Skeleton OFF";
  if(!showSkel)sctx.clearRect(0,0,skel.width,skel.height);
 });
-function closeHelp(){$("helpOverlay").hidden=true}
+function closeHelp(){$("helpOverlay").hidden=true;showUI()}
 $("helpSkip").addEventListener("click",closeHelp);
 $("helpStart").addEventListener("click",function(){closeHelp();startCamera()});
 $("helpBtn").addEventListener("click",function(){$("helpOverlay").hidden=false});
-window.addEventListener("resize",function(){handStates.Right.smoothX=null;handStates.Left.smoothX=null});
+/* ---------------- full-screen UI: auto-hide controls ----------------
+   Controls overlay the video and fade away after a few seconds of no
+   mouse/touch, so tracking + magic fill the whole screen. Any move,
+   tap or key brings them back. Never hides while help, the camera
+   message, an error box, a text field, or a hovered panel needs them. */
+var uiTimer=null,uiHover=false;
+function uiBlocked(){
+ var ae=document.activeElement;
+ return !$("helpOverlay").hidden||!$("stageMsg").hidden||errExpanded||uiHover||
+  !!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName));
+}
+function scheduleHideUI(){
+ clearTimeout(uiTimer);
+ uiTimer=setTimeout(function(){
+  if(uiBlocked()){scheduleHideUI();return}
+  document.body.classList.add("ui-hidden");
+  var ae=document.activeElement;
+  if(ae&&ae!==document.body&&ae.blur)ae.blur();
+ },4500);
+}
+function showUI(){document.body.classList.remove("ui-hidden");scheduleHideUI()}
+window.addEventListener("pointermove",function(){showUI()},{passive:true});
+window.addEventListener("pointerdown",function(){showUI()},{passive:true});
+window.addEventListener("touchstart",function(){showUI()},{passive:true});
+window.addEventListener("keydown",function(){showUI()});
+window.addEventListener("focusin",function(){showUI()});
+document.querySelectorAll(".topbar,.rail,.panel,.diag,.perm-help").forEach(function(el){
+ el.addEventListener("mouseenter",function(){uiHover=true;showUI()});
+ el.addEventListener("mouseleave",function(){uiHover=false;scheduleHideUI()});
+});
+$("toolsBtn").addEventListener("click",function(){
+ var closed=document.body.classList.toggle("panel-closed");
+ this.setAttribute("aria-pressed",String(!closed));
+ showUI();
+});
+/* ink canvases match the full-screen aspect (drawing preserved) */
+function resizeInkCanvases(){
+ var r=stage.getBoundingClientRect();
+ if(r.width<10||r.height<10)return;
+ var W,H;
+ if(r.width>=r.height){W=1400;H=Math.max(360,Math.round(1400*r.height/r.width))}
+ else{H=1400;W=Math.max(360,Math.round(1400*r.width/r.height))}
+ if(drawC.width===W&&drawC.height===H)return;
+ [drawC,writeC].forEach(function(cv){
+  var keep=document.createElement("canvas");keep.width=cv.width;keep.height=cv.height;
+  keep.getContext("2d").drawImage(cv,0,0);
+  cv.width=W;cv.height=H;
+  cv.getContext("2d").drawImage(keep,0,0,W,H);
+ });
+ paperC.width=W;paperC.height=H;drawPaper();
+}
+var resizeTimer=null;
+window.addEventListener("resize",function(){
+ handStates.Right.smoothX=null;handStates.Left.smoothX=null;
+ clearTimeout(resizeTimer);resizeTimer=setTimeout(resizeInkCanvases,180);
+});
+document.addEventListener("fullscreenchange",function(){
+ setTimeout(resizeInkCanvases,120);showUI();
+});
+resizeInkCanvases();
+showUI();
 setCam("Off","");
 syncErrBoxes();
 })();

@@ -1,12 +1,14 @@
 # CodeQor Air Control
 
-Live camera hand tracking in the browser — control apps, draw, write and type with **both hands**. No touch needed.
+Full-screen live camera hand tracking in the browser — control apps, draw, write, type and cast magic with **both hands**. No touch needed.
 
 **Live link:** https://sreejithsureshkumar7-sketch.github.io/codeqor-air-control/
 
 ## Features
 
+- **Full-screen stage** — the camera and hand tracking fill the whole screen, with controls overlaid on top
 - **Two-hand tracking** — both hands tracked at the same time, each with its own skeleton, cursor, gesture and pinch meter (right hand = orange, left hand = cyan)
+- **Magic** — open your palm to create rotating Doctor Strange-style rings around your hand; bring both hands together to form a fire ball between them, with spark trails as you move
 - **Track** — live hand skeletons, finger points, gesture names and FPS from your camera
 - **Air Drawing** — draw in the air with either index finger; colours, brush size, eraser, undo, clear and Save PNG
 - **Write** — lined notebook page for smooth air writing with your finger; pen colours, eraser, undo, clear page and Save PNG
