@@ -1,0 +1,1192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>CodeQor Air Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --black:#0F0F10; --panel:#17181A; --panel2:#1E1F22; --line:#2C2D31;
+  --bone:#F5F0E8; --dim:#A8A29A; --faint:#6E6A63;
+  --orange:#FF5C1C; --orange-dk:#D9480F; --teal:#2DD4BF; --red:#FF4D4D;
+  --r:14px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:var(--black); color:var(--bone);
+  font-family:"Archivo",system-ui,sans-serif;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  min-height:100dvh;
+}
+button{font-family:inherit;cursor:pointer;min-height:40px}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+
+/* ---------- top bar ---------- */
+.topbar{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  padding:10px 14px;border-bottom:1px solid var(--line);
+  position:sticky;top:0;background:var(--black);z-index:40;
+}
+.brand{font-family:"Anton",sans-serif;font-size:20px;letter-spacing:.04em;line-height:1}
+.brand .cq{color:var(--orange)}
+.brand small{display:block;font-family:"IBM Plex Mono",monospace;font-size:9.5px;letter-spacing:.22em;color:var(--dim);margin-top:3px}
+.statusbar{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.pill{
+  font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.04em;
+  border:1px solid var(--line);border-radius:999px;padding:6px 10px;color:var(--dim);
+  display:inline-flex;align-items:center;gap:6px;min-height:32px;background:var(--panel);
+  white-space:nowrap;
+}
+.pill b{color:var(--bone);font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none}
+.dot.on{background:var(--teal)}
+.dot.live{background:var(--orange)}
+.dot.err{background:var(--red)}
+.top-actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{
+  border:1px solid var(--line);background:var(--panel2);color:var(--bone);
+  border-radius:10px;padding:9px 14px;font-size:13.5px;font-weight:600;
+  display:inline-flex;align-items:center;gap:7px;
+}
+.btn:hover{border-color:#43444a}
+.btn.primary{background:var(--orange);border-color:var(--orange);color:#160a04}
+.btn.primary:hover{background:#ff6e38}
+.btn.danger{color:#ffb3b3}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn[hidden]{display:none}
+.btn svg{width:16px;height:16px;flex:none}
+
+/* ---------- layout ---------- */
+.layout{
+  display:grid;grid-template-columns:196px minmax(0,1fr) 330px;gap:12px;
+  padding:12px;max-width:1560px;margin:0 auto;align-items:start;
+}
+/* mode rail */
+.rail{display:flex;flex-direction:column;gap:8px;position:sticky;top:76px}
+.rail h2,.panel h2{font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.22em;color:var(--faint);margin:2px 0 2px;font-weight:600}
+.mode-btn{
+  display:flex;align-items:center;gap:11px;text-align:left;width:100%;
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
+  color:var(--bone);padding:13px 14px;
+}
+.mode-btn svg{width:22px;height:22px;flex:none;color:var(--dim)}
+.mode-btn .t{font-weight:700;font-size:15px;line-height:1.15}
+.mode-btn .s{font-size:11.5px;color:var(--dim);margin-top:2px;line-height:1.3}
+.mode-btn.active{border-color:var(--orange);background:#221612}
+.mode-btn.active svg{color:var(--orange)}
+.privacy{
+  border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;background:var(--panel);
+  font-size:12px;line-height:1.55;color:var(--dim);
+}
+.privacy b{color:var(--teal)}
+
+/* ---------- stage ---------- */
+.stage-wrap{min-width:0}
+.stage{
+  position:relative;width:100%;aspect-ratio:16/10;max-height:calc(100dvh - 170px);
+  background:#080809;border:1px solid var(--line);border-radius:18px;overflow:hidden;
+  touch-action:none;
+}
+.stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+.stage video.mirror{transform:scaleX(-1)}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#drawCanvas{z-index:3}
+#skelCanvas{z-index:4;pointer-events:none}
+.frame-guide{
+  position:absolute;inset:7% 9%;border:1.5px dashed rgba(245,240,232,.28);border-radius:16px;z-index:2;pointer-events:none;
+}
+.frame-guide span{
+  position:absolute;top:-10px;left:14px;background:#080809;padding:0 8px;
+  font-family:"IBM Plex Mono",monospace;font-size:10px;letter-spacing:.18em;color:var(--dim);
+}
+.stage-msg{
+  position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;padding:24px;gap:8px;background:rgba(8,8,9,.55);
+}
+.stage-msg[hidden]{display:none}
+.stage-msg .big{font-family:"Anton",sans-serif;font-size:clamp(26px,4.5vw,44px);letter-spacing:.03em;line-height:1.05;text-transform:uppercase}
+.stage-msg .big em{color:var(--orange);font-style:normal}
+.stage-msg p{margin:0;color:var(--dim);font-size:14px;line-height:1.55;max-width:460px}
+.stage-msg .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+.stage-tag{
+  position:absolute;z-index:5;font-family:"IBM Plex Mono",monospace;font-size:11px;
+  background:rgba(10,10,11,.78);border:1px solid var(--line);border-radius:8px;padding:5px 9px;color:var(--bone);
+  pointer-events:none;
+}
+#gestureTag{left:12px;bottom:12px}
+#gestureTag b{color:var(--teal)}
+#handTag{right:12px;bottom:12px;color:var(--dim)}
+#handTag b{color:var(--bone)}
+.stage-hint{margin:10px 2px 0;color:var(--dim);font-size:13px;line-height:1.55}
+.stage-hint b{color:var(--bone)}
+.diag{
+  margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);
+  padding:10px 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+}
+.diag .txt{flex:1 1 220px;font-family:"IBM Plex Mono",monospace;font-size:11.5px;line-height:1.5;color:var(--dim);word-break:break-word}
+.diag .txt b{color:var(--bone)}
+.diag .btn{padding:7px 11px;font-size:12.5px;min-height:36px}
+.diag .btn[hidden]{display:none}
+.err-wrap{margin-top:10px;border:1.5px solid var(--orange);border-radius:12px;background:#140d08;padding:12px;text-align:left}
+.err-wrap[hidden]{display:none}
+.err-wrap .err-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.err-wrap .err-head b{font-size:14px;color:var(--bone)}
+.err-wrap .err-head span{font-size:12px;color:var(--dim)}
+.err-wrap .err-head .btn{margin-left:auto;padding:7px 11px;font-size:12.5px;min-height:36px}
+.err-box{
+  width:100%;box-sizing:border-box;background:#0b0b0c;border:1px solid var(--line);border-radius:10px;
+  color:var(--bone);font-family:"IBM Plex Mono",monospace;font-size:13px;line-height:1.55;
+  padding:11px 12px;resize:vertical;white-space:pre-wrap;word-break:break-word;
+  -webkit-user-select:text;user-select:text;cursor:text;
+}
+.err-box:focus{outline:2px solid var(--teal);outline-offset:1px}
+.err-hint{font-size:12.5px;color:var(--dim);line-height:1.5;margin:8px 0 0}
+.err-hint b{color:var(--bone)}
+.copy-feedback{font-size:13px;font-weight:700;color:var(--teal);min-height:18px}
+.copy-feedback.bad{color:#ffb3b3}
+.stage-msg{overflow-y:auto}
+.stage-msg .err-wrap{width:min(660px,100%);margin-top:6px;flex:none}
+.err-box{height:232px}
+.stage-msg .err-box{max-height:40dvh}
+.stage-msg.with-err{justify-content:flex-start;padding-top:18px;padding-bottom:18px}
+.stage-msg.with-err .big{font-size:clamp(22px,3.2vw,34px)}
+.stage-msg.with-err p{font-size:13px;max-width:640px}
+.newtab-help{
+  width:min(660px,100%);flex:none;text-align:left;border:1.5px solid var(--teal);border-radius:12px;
+  background:#0a1512;padding:13px 15px;font-size:13.5px;line-height:1.6;color:var(--dim);
+}
+.newtab-help[hidden]{display:none}
+.newtab-help b{color:var(--bone)}
+.newtab-help ol{margin:7px 0 0;padding-left:20px}
+.newtab-help .big-line{font-size:15.5px;font-weight:700;color:var(--bone);line-height:1.45}
+.perm-help{
+  margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);
+  padding:12px 14px;font-size:13px;line-height:1.6;color:var(--dim);
+}
+.perm-help summary{cursor:pointer;font-weight:700;color:var(--bone);min-height:24px}
+.perm-help ol{margin:8px 0 0;padding-left:20px}
+.perm-help b{color:var(--bone)}
+
+/* hand cursor */
+#handCursor{
+  position:fixed;z-index:90;width:34px;height:34px;border-radius:50%;
+  border:2.5px solid var(--teal);pointer-events:none;display:none;
+  transform:translate(-50%,-50%);transition:width .12s,height .12s,border-color .12s;
+}
+#handCursor::after{content:"";position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:var(--teal);transform:translate(-50%,-50%)}
+#handCursor.pinching{width:20px;height:20px;border-color:var(--orange)}
+#handCursor.pinching::after{background:var(--orange)}
+.hand-hover{outline:2.5px solid var(--teal)!important;outline-offset:2px}
+
+/* ---------- side panel ---------- */
+.panel{
+  background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;
+  position:sticky;top:76px;max-height:calc(100dvh - 100px);overflow:auto;
+}
+.panel .mode-pane[hidden]{display:none}
+.panel h3{font-family:"Anton",sans-serif;font-size:22px;letter-spacing:.03em;margin:0 0 4px;text-transform:uppercase;font-weight:400}
+.panel .sub{color:var(--dim);font-size:13px;line-height:1.55;margin:0 0 14px}
+.field{margin:14px 0}
+.field label{display:flex;justify-content:space-between;font-size:12.5px;font-weight:600;color:var(--dim);margin-bottom:7px}
+.field label output{font-family:"IBM Plex Mono",monospace;color:var(--bone)}
+input[type=range]{width:100%;accent-color:var(--orange);height:36px;margin:0}
+.toggle-row{display:flex;gap:8px;flex-wrap:wrap}
+.chip{
+  border:1px solid var(--line);background:var(--panel2);color:var(--bone);border-radius:999px;
+  padding:8px 14px;font-size:13px;font-weight:600;min-height:40px;
+}
+.chip[aria-pressed="true"]{background:var(--orange);border-color:var(--orange);color:#160a04}
+.meter{height:10px;background:#0b0b0c;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.meter i{display:block;height:100%;width:0%;background:var(--teal);transition:width .08s linear}
+.meter i.pinch{background:var(--orange)}
+.gesture-list{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:7px}
+.gesture-list li{
+  display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--dim);
+  border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--panel2);
+}
+.gesture-list li b{color:var(--bone);font-weight:600}
+.gesture-list li.now{border-color:var(--teal);color:var(--bone)}
+
+/* draw tools */
+.swatches{display:flex;gap:9px;flex-wrap:wrap}
+.swatch{width:42px;height:42px;border-radius:50%;border:2.5px solid transparent;padding:0;flex:none}
+.swatch[aria-pressed="true"]{border-color:var(--bone);box-shadow:0 0 0 2px var(--black),0 0 0 4px var(--bone)}
+.tool-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.tool-grid .btn{justify-content:center}
+
+/* app tiles */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.tile{
+  display:flex;flex-direction:column;align-items:flex-start;gap:9px;text-align:left;
+  background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:14px;color:var(--bone);
+  min-height:104px;text-decoration:none;position:relative;
+}
+.tile:hover{border-color:#43444a}
+.tile .ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-family:"Anton",sans-serif;font-size:17px;color:#fff;flex:none}
+.tile .n{font-weight:700;font-size:14.5px;line-height:1.2}
+.tile .u{font-size:11px;color:var(--faint);font-family:"IBM Plex Mono",monospace;word-break:break-all;line-height:1.35}
+.note{font-size:12px;color:var(--dim);line-height:1.55;margin:12px 0 0}
+
+/* keyboard */
+.typed{
+  width:100%;min-height:76px;background:#0b0b0c;border:1px solid var(--line);border-radius:12px;
+  color:var(--bone);font-size:17px;line-height:1.45;padding:12px;resize:vertical;font-family:inherit;
+}
+.typed:focus{outline:2px solid var(--teal);outline-offset:1px}
+.char-count{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--faint);text-align:right;margin:5px 0 10px}
+.kb{display:flex;flex-direction:column;gap:6px}
+.kb-row{display:flex;gap:6px}
+.key{
+  flex:1 1 0;min-width:0;min-height:48px;border:1px solid var(--line);border-radius:9px;
+  background:var(--panel2);color:var(--bone);font-size:15px;font-weight:700;padding:6px 2px;
+}
+.key:hover{border-color:#43444a}
+.key:active,.key.pressed{background:var(--orange);color:#160a04;border-color:var(--orange)}
+.key.wide{flex:2.2 1 0;font-size:12.5px}
+.key.space{flex:5 1 0;font-size:12.5px;letter-spacing:.14em}
+.kb-actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
+.kb-actions .btn{justify-content:center;padding:9px 6px;font-size:13px}
+.toast{
+  position:fixed;left:50%;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  transform:translateX(-50%) translateY(16px);z-index:95;background:var(--bone);color:#141310;
+  font-weight:700;font-size:13.5px;border-radius:999px;padding:11px 18px;opacity:0;pointer-events:none;
+  transition:opacity .2s,transform .2s;max-width:92vw;text-align:center;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* help overlay */
+.overlay{
+  position:fixed;inset:0;z-index:100;background:rgba(5,5,6,.82);display:flex;align-items:center;justify-content:center;padding:16px;
+}
+.overlay[hidden]{display:none}
+.sheet{
+  background:var(--panel);border:1px solid var(--line);border-radius:20px;max-width:560px;width:100%;
+  padding:26px;max-height:calc(100dvh - 40px);overflow:auto;
+}
+.sheet h2{font-family:"Anton",sans-serif;font-weight:400;font-size:30px;margin:0 0 4px;text-transform:uppercase;letter-spacing:.03em}
+.sheet h2 em{color:var(--orange);font-style:normal}
+.sheet>p{color:var(--dim);font-size:14px;line-height:1.55;margin:0 0 16px}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:11px;counter-reset:st}
+.steps li{display:flex;gap:13px;align-items:flex-start;font-size:14px;line-height:1.5;color:var(--dim)}
+.steps li b{color:var(--bone)}
+.steps .no{
+  counter-increment:st;flex:none;width:30px;height:30px;border-radius:50%;background:var(--orange);color:#160a04;
+  font-family:"Anton",sans-serif;display:grid;place-items:center;font-size:15px;margin-top:1px;
+}
+.sheet .row{display:flex;gap:9px;margin-top:22px;flex-wrap:wrap}
+.sheet .row .btn{flex:1;justify-content:center;padding:13px;font-size:15px}
+
+@media (max-width:1080px){
+  .layout{grid-template-columns:1fr}
+  .rail{position:static;flex-direction:row;flex-wrap:wrap}
+  .rail h2{display:none}
+  .mode-btn{flex:1 1 150px}
+  .privacy{flex:1 1 100%}
+  .panel{position:static;max-height:none}
+  .stage{max-height:none}
+}
+@media (max-width:560px){
+  .layout{padding:10px;gap:10px}
+  .stage{aspect-ratio:4/5}
+  .mode-btn{flex:1 1 44%;padding:11px}
+  .mode-btn .s{display:none}
+  .brand{font-size:17px}
+  .statusbar{order:3;margin-left:0;width:100%}
+  .tiles{grid-template-columns:1fr 1fr}
+  .key{min-height:46px;font-size:14px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><span class="cq">&lt;CQ&gt;</span> AIR CONTROL<small>CODEQOR · HAND TRACKING</small></div>
+  <div class="statusbar" aria-live="polite">
+    <span class="pill"><span class="dot" id="camDot"></span>Camera <b id="camState">Off</b></span>
+    <span class="pill"><span class="dot" id="handDot"></span>Hand <b id="handState">—</b></span>
+    <span class="pill">Gesture <b id="gestureState">—</b></span>
+    <span class="pill"><b id="fpsState">0</b> FPS</span>
+  </div>
+  <div class="top-actions">
+    <button class="btn primary" id="startBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      <span id="startLabel">Camera Start</span>
+    </button>
+    <button class="btn" id="flipBtn" type="button" title="Front / back camera">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2.1l4 4-4 4"/><path d="M3 12.2v-2a4 4 0 0 1 4-4h14"/><path d="M7 21.9l-4-4 4-4"/><path d="M21 11.8v2a4 4 0 0 1-4 4H3"/></svg>
+      Flip
+    </button>
+    <button class="btn" id="fsBtn" type="button" title="Fullscreen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+      Full
+    </button>
+    <button class="btn" id="helpBtn" type="button">Eppadi use?</button>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- mode rail -->
+  <nav class="rail" aria-label="Modes">
+    <h2>MODE</h2>
+    <button class="mode-btn active" type="button" data-mode="track">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6.5a1.5 1.5 0 0 0-3 0V11"/><path d="M15 10V4.5a1.5 1.5 0 0 0-3 0V10"/><path d="M12 10.5V6a1.5 1.5 0 0 0-3 0v8"/><path d="M18 8a1.5 1.5 0 0 1 3 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a1.5 1.5 0 0 1 2.12-2.12L5 15"/></svg>
+      <span><span class="t">Track</span><div class="s">Kai skeleton live</div></span>
+    </button>
+    <button class="mode-btn" type="button" data-mode="draw">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+      <span><span class="t">Air Drawing</span><div class="s">Viral vachi varai</div></span>
+    </button>
+    <button class="mode-btn" type="button" data-mode="apps">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+      <span><span class="t">Apps</span><div class="s">Pinch panni open</div></span>
+    </button>
+    <button class="mode-btn" type="button" data-mode="keyboard">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9 14h6"/></svg>
+      <span><span class="t">Air Keyboard</span><div class="s">Kai vachi type pannu</div></span>
+    </button>
+    <div class="privacy"><b>Private:</b> camera video un device-laye process aagum. Video engayum <b>upload aagadhu</b> — tracking full-a indha browser-laye nadakkum.</div>
+  </nav>
+
+  <!-- camera stage -->
+  <section class="stage-wrap">
+    <div class="stage" id="stage">
+      <video id="video" playsinline muted autoplay></video>
+      <div class="frame-guide" id="frameGuide"><span>KAIYA INTHA FRAME-KULLA VAI</span></div>
+      <canvas id="drawCanvas" width="1280" height="800"></canvas>
+      <canvas id="skelCanvas"></canvas>
+      <div class="stage-tag" id="gestureTag">Gesture <b id="gestureTagVal">—</b></div>
+      <div class="stage-tag" id="handTag">Hand <b id="handTagVal">—</b></div>
+      <div class="stage-msg" id="stageMsg">
+        <div class="big" id="msgTitle">Kai vachi <em>control</em> pannu</div>
+        <p id="msgText">Camera Start press pannu. Kaiya camera munnadi kaatuna, un viral points live-a track aagum. Draw pannalam, app open pannalam, type-um pannalam.</p>
+        <div class="err-wrap" id="stageErrWrap" hidden>
+          <div class="err-head"><b>Error details</b><span>Indha box-a screenshot edu, illana text select panni copy pannu</span>
+            <button class="btn" id="stageToggleErrBtn" type="button">Mara</button></div>
+          <textarea class="err-box" id="stageErrBox" readonly rows="8" aria-label="Full error details, selectable"></textarea>
+          <p class="err-hint"><b>Copy aagala-na paravailla</b> — indha box theriyura maari <b>screenshot edu</b> (Chromebook: Shift + Ctrl + Show windows), Muse-ku anuppu. Illana box-kulla click panni <b>Ctrl+A, Ctrl+C</b> press pannu.</p>
+          <div class="copy-feedback" id="stageCopyFeedback" aria-live="polite"></div>
+        </div>
+        <div class="newtab-help" id="newTabHelp" hidden>
+          <div class="big-line">Indha Muse frame-kulla camera block aagudhu. App-a pudhu browser tab-la open panna dhaan camera work aagum.</div>
+          <ol>
+            <li>Indha page mela irukura Muse <b>menu / Share</b> vazhiya indha app-oda <b>link-a copy</b> pannu.</li>
+            <li>Chrome-la <b>pudhu tab</b> open panni andha link-a <b>paste panni open</b> pannu.</li>
+            <li>Anga <b>Camera Start</b> press panni camera <b>Allow</b> kodu — anga dhaan kai tracking work aagum.</li>
+          </ol>
+          <p style="margin:8px 0 0">Idhu un camera problem illa, permission problem-um illa — <b>indha frame camera-va block pandradhu</b> dhaan reason. Indha frame-kulla evlo try pannalum camera varadhu. Mouse / touch inga innum work aagum.</p>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="msgStartBtn" type="button">Camera Start</button>
+          <button class="btn primary" id="newTabHelpBtn" type="button" hidden>Pudhu tab-la eppadi open pannanum?</button>
+          <button class="btn" id="stageCopyErrBtn" type="button" hidden>Copy Error</button>
+          <button class="btn" id="msgMouseBtn" type="button">Camera illama mouse / touch use pannu</button>
+        </div>
+      </div>
+    </div>
+    <p class="stage-hint" id="stageHint"><b>Index viral</b> = cursor move · <b>Pinch</b> (thumb + index serthu) = click · <b>Open palm / Fist</b> = pause. Nalla light irundha tracking smooth-a irukum.</p>
+    <div class="diag" aria-live="polite">
+      <span class="txt" id="diagText"><b>Status:</b> Camera innum start aagala. Camera Start press pannu.</span>
+      <button class="btn primary" id="retryModelBtn" type="button" hidden>Tracking Retry</button>
+      <button class="btn" id="toggleErrBtn" type="button" aria-expanded="false">Error details kaattu</button>
+      <button class="btn" id="copyErrBtn" type="button">Copy Error</button>
+    </div>
+    <div class="err-wrap" id="diagErrWrap" hidden>
+      <div class="err-head"><b>Error details</b><span>Full details — screenshot edukalam, text select-um pannalam</span></div>
+      <textarea class="err-box" id="diagErrBox" readonly rows="9" aria-label="Full error details, selectable"></textarea>
+      <p class="err-hint"><b>Copy aagala-na paravailla</b> — indha box theriyura maari <b>screenshot edu</b>, Muse-ku anuppu. Illana box-kulla click panni <b>Ctrl+A, Ctrl+C</b> press pannu.</p>
+      <div class="copy-feedback" id="diagCopyFeedback" aria-live="polite"></div>
+    </div>
+    <details class="perm-help" id="permHelp">
+      <summary>Camera permission eppadi allow pannanum?</summary>
+      <ol>
+        <li><b>Camera Start</b> press pannu. Browser permission ketta <b>Allow</b> kodu.</li>
+        <li>Permission varalana / block aayiduchuna: browser <b>address bar</b>-la irukura <b>camera / lock icon</b>-a click pannu → <b>Camera → Allow</b> select pannu → page-a <b>reload</b> pannu.</li>
+        <li>Phone-la: browser settings → Site settings → Camera → indha site-ku <b>Allow</b> kodu, apram reload pannu.</li>
+        <li>App oru embedded frame-kulla irundha camera block aagalam. App-a <b>full-screen / pudhu browser tab</b>-la open panni, anga camera Allow kodu.</li>
+        <li>Vera app (Meet / Zoom / Camera app) camera use pannitu irundha adha close pannidu — oru nerathula oru app dhaan camera use panna mudiyum.</li>
+        <li><b>Chromebook check:</b> first Chromebook-oda sondha <b>Camera app</b> open panni camera work aagudha paar. Angaye varalana, browser-la-yum varadhu.</li>
+        <li>Camera use panra <b>vera tabs / apps</b> ellathayum close pannidu.</li>
+        <li>Chrome-la <b>muse.ai</b> site settings → <b>Camera → Allow</b> iruka paar (address bar lock icon → Site settings → Camera).</li>
+        <li>Chromebook <b>Settings → Privacy and security → Camera access</b> ON-la iruka paar.</li>
+        <li>Camera mela <b>physical privacy shutter / switch</b> irundha adhu open-la iruka paar — shutter close-la irundha black screen dhaan varum.</li>
+      </ol>
+    </details>
+  </section>
+
+  <!-- side panel -->
+  <aside class="panel">
+    <!-- TRACK -->
+    <div class="mode-pane" id="pane-track">
+      <h3>Live Tracking</h3>
+      <p class="sub">Kaiya frame-kulla vai. Skeleton, viral points, gesture ellame live-a theriyum.</p>
+      <div class="field">
+        <label>Pinch meter <output id="pinchOut">—</output></label>
+        <div class="meter"><i id="pinchBar"></i></div>
+      </div>
+      <div class="field">
+        <label for="sensRange">Sensitivity (cursor speed) <output id="sensOut">1.4×</output></label>
+        <input type="range" id="sensRange" min="0.8" max="2.4" step="0.1" value="1.4">
+      </div>
+      <div class="field">
+        <label>Camera view</label>
+        <div class="toggle-row">
+          <button class="chip" id="mirrorChip" type="button" aria-pressed="true">Mirror ON</button>
+          <button class="chip" id="skelChip" type="button" aria-pressed="true">Skeleton ON</button>
+        </div>
+      </div>
+      <ul class="gesture-list" id="gestureList">
+        <li data-g="point"><b>Index viral</b><span>Cursor / Draw</span></li>
+        <li data-g="pinch"><b>Pinch</b><span>Click · Open · Type</span></li>
+        <li data-g="two"><b>Two fingers</b><span>Scroll / Pause draw</span></li>
+        <li data-g="fist"><b>Fist</b><span>Pause</span></li>
+        <li data-g="palm"><b>Open palm</b><span>Stop / Menu</span></li>
+        <li data-g="thumb"><b>Thumbs up</b><span>Confirm</span></li>
+      </ul>
+    </div>
+
+    <!-- DRAW -->
+    <div class="mode-pane" id="pane-draw" hidden>
+      <h3>Air Drawing</h3>
+      <p class="sub">Index viral-a kaathula move panna varaiyum. <b style="color:var(--bone)">Open palm / fist</b> = stop. Colour maatha andha colour mela pinch pannu. Mouse / touch-um work aagum.</p>
+      <div class="field">
+        <label>Colour</label>
+        <div class="swatches" id="swatches"></div>
+      </div>
+      <div class="field">
+        <label for="brushRange">Brush size <output id="brushOut">8 px</output></label>
+        <input type="range" id="brushRange" min="2" max="36" step="1" value="8">
+      </div>
+      <div class="tool-grid">
+        <button class="btn" id="eraserBtn" type="button" aria-pressed="false">Eraser</button>
+        <button class="btn" id="undoBtn" type="button">Undo</button>
+        <button class="btn danger" id="clearBtn" type="button">Clear all</button>
+        <button class="btn primary" id="saveBtn" type="button">Save PNG</button>
+      </div>
+    </div>
+
+    <!-- APPS -->
+    <div class="mode-pane" id="pane-apps" hidden>
+      <h3>Hand App Launcher</h3>
+      <p class="sub">Kai cursor-a app mela kondu poi <b style="color:var(--bone)">pinch pannu</b> — app open aagum. Pinch open indha tab-laye pogum (popup block aagama irukka). Mouse / touch click-um work aagum.</p>
+      <div class="tiles" id="tiles"></div>
+      <p class="note">Browser-la irundhu web apps / links dhaan open panna mudiyum. Phone-la install panna apps-a direct-a open panna, future-la Android APK version venum.</p>
+    </div>
+
+    <!-- KEYBOARD -->
+    <div class="mode-pane" id="pane-keyboard" hidden>
+      <h3>Air Keyboard</h3>
+      <p class="sub">Letter mela kai cursor vai, <b style="color:var(--bone)">pinch panna</b> andha letter type aagum. Oru pinch = oru letter. Mouse / touch-um work aagum.</p>
+      <textarea class="typed" id="typed" placeholder="Inga type aagum…" aria-label="Typed text"></textarea>
+      <div class="char-count"><span id="charCount">0</span> characters</div>
+      <div class="kb" id="kb"></div>
+      <div class="kb-actions">
+        <button class="btn" id="copyBtn" type="button">Copy</button>
+        <a class="btn" id="searchBtn" href="https://www.google.com/search?q=" style="text-decoration:none">Google Search</a>
+        <button class="btn danger" id="clearTextBtn" type="button">Clear</button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<div id="handCursor" aria-hidden="true"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<!-- help overlay -->
+<div class="overlay" id="helpOverlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <h2 id="helpTitle">Eppadi <em>use</em> pannanum?</h2>
+    <p>Camera vachi un kaiya live-a track panni, kai vachiye ellame control pannalam. Video upload aagadhu — ellame un device-laye.</p>
+    <ol class="steps">
+      <li><span class="no">1</span><span><b>Camera Start</b> press panni, browser kekkum bodhu camera permission <b>Allow</b> kodu.</span></li>
+      <li><span class="no">2</span><span>Kaiya camera munnadi, frame-kulla vai. <b>Index viral</b> dhaan un cursor.</span></li>
+      <li><span class="no">3</span><span><b>Pinch</b> (thumb + index viral serthu) panna click aagum — app open, letter type ellame adhu dhaan.</span></li>
+      <li><span class="no">4</span><span><b>Draw</b> mode-la index viral move panna varaiyum. <b>Open palm / fist</b> kaatuna stop aagum.</span></li>
+      <li><span class="no">5</span><span>Camera illanaalum paravailla — mouse / touch vachum draw, type, app open ellame panna mudiyum.</span></li>
+    </ol>
+    <div class="row">
+      <button class="btn" id="helpSkip" type="button">Skip</button>
+      <button class="btn primary" id="helpStart" type="button">Start — Camera On</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var stage=$("stage"),video=$("video"),skel=$("skelCanvas"),drawC=$("drawCanvas");
+var sctx=skel.getContext("2d"),dctx=drawC.getContext("2d");
+var cursorEl=$("handCursor"),toastEl=$("toast");
+var mode="track",mirror=true,showSkel=true,sensitivity=1.4;
+var camOn=false,stream=null,facing="user",hands=null,modelReady=false,modelFailed=false,modelLoading=false,camStarting=false;
+var diagStage="idle",diagError="none",diagExtra="";
+var camAttempts=[],enumInfo="not checked",permState="unknown",pendingFlip=false,flipUnavailable=false;
+var rafId=null,sending=false,lastVideoTime=-1;
+var gesture="none",gestureLabel="—",handedness="—",pinchRatio=null;
+var smoothX=null,smoothY=null,lastDrawPt=null,handPresent=false,lastHandAt=0;
+var pinchDown=false,lastPinchAt=0,hoverEl=null,frames=0,fpsAt=performance.now();
+var toastTimer=null;
+
+function toast(msg){toastEl.textContent=msg;toastEl.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(function(){toastEl.classList.remove("show")},2600)}
+
+/* ---------------- modes ---------------- */
+var hints={
+ track:"<b>Index viral</b> = cursor move · <b>Pinch</b> (thumb + index serthu) = click · <b>Open palm / Fist</b> = pause. Nalla light irundha tracking smooth-a irukum.",
+ draw:"<b>Index viral move</b> panna varaiyum · <b>Open palm / fist</b> = stop · Colour / tool mela <b>pinch</b> panna select aagum. Mouse / touch-um varaiyum.",
+ apps:"Kai cursor-a app tile mela vai, <b>pinch pannu</b> — app indha tab-la open aagum. Mouse / touch click-um work aagum.",
+ keyboard:"Letter mela cursor vai, <b>pinch pannu</b> — oru pinch, oru letter. Thumb-a vittu marubadiyum pinch panna adutha letter."
+};
+function setMode(m){
+ mode=m;
+ document.querySelectorAll(".mode-btn").forEach(function(b){b.classList.toggle("active",b.dataset.mode===m)});
+ ["track","draw","apps","keyboard"].forEach(function(k){$("pane-"+k).hidden=(k!==m)});
+ $("stageHint").innerHTML=hints[m];
+ lastDrawPt=null;
+}
+document.querySelectorAll(".mode-btn").forEach(function(b){b.addEventListener("click",function(){setMode(b.dataset.mode)})});
+
+/* ---------------- status ---------------- */
+function setCam(state,dotCls){
+ $("camState").textContent=state;
+ $("camDot").className="dot"+(dotCls?" "+dotCls:"");
+ $("startLabel").textContent=camOn?"Camera Stop":"Camera Start";
+}
+function showMsg(title,html,showStart){
+ $("msgTitle").innerHTML=title;$("msgText").innerHTML=html;
+ $("msgStartBtn").style.display=showStart===false?"none":"";
+ $("stageMsg").hidden=false;
+ if(typeof syncErrBoxes==="function")syncErrBoxes();
+}
+function hideMsg(){$("stageMsg").hidden=true;if(typeof syncErrBoxes==="function")syncErrBoxes()}
+
+/* ---------------- diagnostics ---------------- */
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+function isEmbedded(){try{return window.self!==window.top}catch(e){return true}}
+function policyCamera(){
+ try{
+  var fp=document.permissionsPolicy||document.featurePolicy;
+  if(fp&&fp.allowsFeature)return fp.allowsFeature("camera")?"allowed":"BLOCKED by page frame";
+ }catch(e){}
+ return "unknown";
+}
+function attemptsText(){
+ if(!camAttempts.length)return "none yet";
+ return camAttempts.map(function(a){
+  return a.n+") "+a.label+" -> "+a.result+(a.constraint?" (constraint: "+a.constraint+")":"")+(a.message?" ["+a.message+"]":"");
+ }).join("; ");
+}
+function envText(){
+ return "secureContext="+window.isSecureContext+
+  ", mediaDevices="+!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)+
+  ", embeddedFrame="+isEmbedded()+
+  ", cameraPolicy="+policyCamera()+
+  ", permission="+permState+
+  ", cameras="+enumInfo;
+}
+var errExpanded=false,hasError=false,lastAutoExpandKey="";
+var frameBlocked=false,newTabHelpOpen=false;
+function fullDiagText(){
+ return "CodeQor Air Control — Error details"+
+  "\nStage: "+diagStage+
+  "\nError: "+diagError+
+  (diagExtra?"\nDetail: "+diagExtra:"")+
+  "\nAttempts:"+
+  (camAttempts.length?"\n"+camAttempts.map(function(a){
+    return "  "+a.n+") "+a.label+" -> "+a.result+(a.constraint?" (constraint: "+a.constraint+")":"")+(a.message?" ["+a.message+"]":"");
+   }).join("\n"):" none yet")+
+  "\nEnv: "+envText()+
+  "\nCamera: "+(camOn?"on":"off")+" / Model: "+(modelReady?"ready":modelLoading?"loading":modelFailed?"failed":"not loaded")+
+  "\nBrowser: "+navigator.userAgent;
+}
+function syncErrBoxes(){
+ var txt=fullDiagText();
+ $("stageErrBox").value=txt;
+ $("diagErrBox").value=txt;
+ $("stageErrWrap").hidden=!(hasError&&errExpanded);
+ $("diagErrWrap").hidden=!errExpanded;
+ $("stageCopyErrBtn").hidden=!hasError;
+ $("newTabHelpBtn").hidden=!frameBlocked;
+ $("newTabHelp").hidden=!(frameBlocked&&newTabHelpOpen);
+ $("toggleErrBtn").textContent=errExpanded?"Error details mara":"Error details kaattu";
+ $("toggleErrBtn").setAttribute("aria-expanded",String(errExpanded));
+ $("stageMsg").classList.toggle("with-err",hasError&&errExpanded&&!$("stageMsg").hidden);
+}
+function setCopyFeedback(msg,bad){
+ ["stageCopyFeedback","diagCopyFeedback"].forEach(function(id){
+  var el=$(id);el.textContent=msg;el.className="copy-feedback"+(bad?" bad":"");
+ });
+}
+function setDiag(stage,err,extra){
+ diagStage=stage;diagError=err||"none";diagExtra=extra||"";
+ var t="<b>Status:</b> Stage: "+esc(stage)+" / Error: "+esc(diagError)+(extra?" — "+esc(extra):"");
+ if(camAttempts.length)t+="<br><b>Attempts:</b> "+esc(attemptsText());
+ t+="<br><b>Env:</b> "+esc(envText());
+ $("diagText").innerHTML=t;
+ $("retryModelBtn").hidden=!(modelFailed&&camOn);
+ if(diagError!=="none"){
+  hasError=true;
+  var key=stage+"|"+diagError+"|"+diagExtra;
+  if(key!==lastAutoExpandKey){lastAutoExpandKey=key;errExpanded=true;setCopyFeedback("",false)}
+ }else if(stage==="tracking ready"||stage==="camera preview"||stage==="idle"||stage==="mouse/touch mode"||stage==="camera permission"||stage==="model load"){
+  hasError=false;errExpanded=false;lastAutoExpandKey="";frameBlocked=false;newTabHelpOpen=false;
+ }
+ syncErrBoxes();
+}
+function refreshEnvInfo(){
+ if(navigator.mediaDevices&&navigator.mediaDevices.enumerateDevices){
+  navigator.mediaDevices.enumerateDevices().then(function(devs){
+   var cams=devs.filter(function(d){return d.kind==="videoinput"});
+   var labelled=cams.some(function(d){return !!d.label});
+   enumInfo=cams.length+" videoinput (labels "+(labelled?"present":"empty")+")";
+   setDiag(diagStage,diagError,diagExtra);
+  }).catch(function(e){enumInfo="enumerate failed: "+((e&&e.name)||"Error");setDiag(diagStage,diagError,diagExtra)});
+ }else{enumInfo="enumerateDevices not available"}
+ if(navigator.permissions&&navigator.permissions.query){
+  navigator.permissions.query({name:"camera"}).then(function(st){
+   permState=st.state;setDiag(diagStage,diagError,diagExtra);
+  }).catch(function(){permState="query unsupported"});
+ }
+}
+function flashCopyButtons(msg){
+ ["copyErrBtn","stageCopyErrBtn"].forEach(function(id){
+  var b=$(id);if(!b)return;b.textContent=msg;
+  clearTimeout(b._flashT);b._flashT=setTimeout(function(){b.textContent="Copy Error"},3200);
+ });
+}
+function copyErrorDetails(){
+ refreshEnvInfo();
+ errExpanded=true;syncErrBoxes(); /* fallback selection needs a visible box */
+ var txt=fullDiagText();
+ function ok(){
+  setCopyFeedback("Copy aayiduchu — ippo Muse chat-la paste pannu (Ctrl+V).",false);
+  flashCopyButtons("Copy aayiduchu");
+  toast("Copy aayiduchu — Muse-ku paste pannu");
+ }
+ function fallback(){
+  /* Clipboard API blocked (embedded/library frame): select the visible
+     textarea and use the legacy copy command. */
+  var box=(!$("stageMsg").hidden&&hasError)?$("stageErrBox"):$("diagErrBox");
+  var copied=false;
+  try{
+   box.focus();box.select();
+   if(box.setSelectionRange)box.setSelectionRange(0,box.value.length);
+   copied=!!(document.execCommand&&document.execCommand("copy"));
+  }catch(e){copied=false}
+  if(copied){ok();return}
+  /* Never fail silently: text stays selected for Ctrl+C, and the box
+     itself is screenshot-ready. */
+  setCopyFeedback("Copy mudiyala — text select panniten, Ctrl+C press pannu. Illana indha box-a screenshot edu.",true);
+  flashCopyButtons("Copy mudiyala — screenshot edu");
+  toast("Copy mudiyala — screenshot edu, illana Ctrl+C press pannu");
+ }
+ if(navigator.clipboard&&navigator.clipboard.writeText){
+  navigator.clipboard.writeText(txt).then(ok).catch(fallback);
+ }else fallback();
+}
+$("copyErrBtn").addEventListener("click",copyErrorDetails);
+$("stageCopyErrBtn").addEventListener("click",copyErrorDetails);
+function toggleErrDetails(){errExpanded=!errExpanded;syncErrBoxes()}
+$("toggleErrBtn").addEventListener("click",toggleErrDetails);
+$("stageToggleErrBtn").addEventListener("click",toggleErrDetails);
+$("newTabHelpBtn").addEventListener("click",function(){
+ newTabHelpOpen=!newTabHelpOpen;syncErrBoxes();
+ if(newTabHelpOpen)$("newTabHelp").scrollIntoView({block:"nearest"});
+});
+
+/* ---------------- camera + model (decoupled) ----------------
+   Camera preview starts FIRST and never waits for the hand model.
+   If the model/CDN fails, the live preview stays visible with a Retry. */
+var MODEL_BASES=[
+ "https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/",
+ "https://unpkg.com/@mediapipe/hands@0.4.1675469240/"
+];
+function withTimeout(promise,ms,label){
+ return new Promise(function(resolve,reject){
+  var t=setTimeout(function(){var e=new Error(label+" timeout ("+Math.round(ms/1000)+"s)");e.name="TimeoutError";reject(e)},ms);
+  promise.then(function(v){clearTimeout(t);resolve(v)},function(e){clearTimeout(t);reject(e)});
+ });
+}
+function loadScript(src,ms){
+ return withTimeout(new Promise(function(resolve,reject){
+  var sc=document.createElement("script");
+  sc.src=src;sc.crossOrigin="anonymous";
+  sc.onload=function(){resolve()};
+  sc.onerror=function(){var e=new Error("script load failed: "+src);e.name="ScriptLoadError";reject(e)};
+  document.head.appendChild(sc);
+ }),ms,"model script");
+}
+function tryModelBase(base){
+ var chain=Promise.resolve();
+ if(typeof Hands==="undefined")chain=loadScript(base+"hands.js",15000);
+ return chain.then(function(){
+  if(typeof Hands==="undefined"){var e=new Error("Hands global missing");e.name="ModelGlobalError";throw e}
+  var h=new Hands({locateFile:function(f){return base+f}});
+  h.setOptions({maxNumHands:1,modelComplexity:1,minDetectionConfidence:0.6,minTrackingConfidence:0.6});
+  h.onResults(onResults);
+  var init=(typeof h.initialize==="function")?h.initialize():Promise.resolve();
+  return withTimeout(Promise.resolve(init),25000,"model init").then(function(){return h});
+ });
+}
+function loadModel(){
+ if(modelReady||modelLoading)return Promise.resolve(modelReady);
+ modelLoading=true;modelFailed=false;
+ setDiag("model load","none","hand tracking model load aagudhu…");
+ var bases=MODEL_BASES.concat(MODEL_BASES[0]); /* jsDelivr -> unpkg -> jsDelivr retry */
+ var lastErr=null;
+ function attempt(i){
+  if(i>=bases.length)throw lastErr||new Error("model load failed");
+  return tryModelBase(bases[i]).catch(function(e){
+   lastErr=e;
+   setDiag("model load",(e&&e.name)||"Error","CDN "+(i+1)+" fail, adutha try pandren…");
+   return new Promise(function(r){setTimeout(r,800)}).then(function(){return attempt(i+1)});
+  });
+ }
+ return attempt(0).then(function(h){
+  hands=h;modelReady=true;modelLoading=false;modelFailed=false;
+  setDiag("tracking ready","none","kaiya camera munnadi kaattu");
+  $("retryModelBtn").hidden=true;
+  toast("Hand tracking ready — kaiya kaattu");
+  return true;
+ }).catch(function(e){
+  modelLoading=false;modelFailed=true;hands=null;modelReady=false;
+  setDiag("model load",(e&&e.name)||"Error","camera preview work aagum, tracking mattum load aagala");
+  $("retryModelBtn").hidden=!camOn;
+  if(camOn)toast("Camera ON, aana hand tracking model load aagala — Tracking Retry press pannu");
+  return false;
+ });
+}
+$("retryModelBtn").addEventListener("click",function(){modelFailed=false;loadModel()});
+
+function camError(err){
+ camOn=false;camStarting=false;setCam("Error","err");
+ var name=(err&&err.name)||"Error";
+ var detail=(err&&err.message)||"";
+ $("permHelp").open=true;
+ refreshEnvInfo();
+ /* Proven case (Sree's Chromebook): SecurityError "Invalid security
+    origin" + embeddedFrame + cameraPolicy BLOCKED = the Muse frame's
+    permissions policy blocks camera. No code inside the frame can
+    grant it; the app must run top-level in its own browser tab. */
+ frameBlocked=(name==="SecurityError"&&isEmbedded()&&policyCamera().indexOf("BLOCKED")===0);
+ newTabHelpOpen=frameBlocked;
+ if(frameBlocked){
+  setDiag("camera blocked by frame",name,detail||"Muse frame camera-va block pandradhu");
+  showMsg("Muse frame-la camera <em>block</em> aagudhu","<b>Indha Muse frame-kulla camera block aagudhu. App-a pudhu browser tab-la open panna dhaan camera work aagum.</b><br>Idhu un camera problem illa, permission problem-um illa. Keezha irukura steps paar — Share link-a pudhu tab-la open panni, anga Camera Start + Allow kodu.");
+ }else if(name==="OverconstrainedError"){
+  setDiag("camera constraints",name,detail||"ketta camera settings indha device-ku match aagala");
+  showMsg("Camera <em>settings</em> match aagala","Idhu permission problem illa — ketta camera settings indha device-oda camera-ku match aagala. <b>Simple settings ({video:true})</b> vachum try panniten. Marubadiyum <b>Camera Start</b> press pannu; varalana keezha irukura Chromebook checks paar: Camera app work aagudha, Settings → Privacy and security → Camera access ON-a, privacy shutter open-a. Keezha <b>Attempts</b> line-la enna try panninen-nu full details iruku — <b>Copy Error</b> press panni Muse-ku anuppu.");
+ }else if(name==="NotAllowedError"||name==="SecurityError"){
+  setDiag("camera permission",name,detail);
+  var embedNote=isEmbedded()?"<br><b>Indha app ippo innoru page-kulla (library / frame) irukku</b> — adhanala browser camera-va block pannalam. App-a <b>full-page / pudhu browser tab</b>-la open panni, anga camera Allow kodu.":"";
+  showMsg("Camera <em>permission</em> venum","Browser camera-va block panniduchu.<br><b>1.</b> Address bar-la <b>camera / lock icon</b> click pannu → <b>Camera → Allow</b>.<br><b>2.</b> Page-a <b>reload</b> panni marubadiyum Camera Start press pannu."+embedNote+"<br><b>3.</b> Chromebook Settings → Privacy and security → <b>Camera access</b> ON iruka paar.<br>Illana mouse / touch vachi use pannalam.");
+ }else if(name==="NotFoundError"||name==="DevicesNotFoundError"){
+  setDiag("camera not found",name,detail);
+  showMsg("Camera <em>kidaikala</em>","Browser-ku indha device-la camera-ve theriyala. Chromebook-oda <b>Camera app</b> open panni camera work aagudha paar. Settings → Privacy and security → <b>Camera access</b> ON pannu, <b>privacy shutter / switch</b> open-la iruka paar, apram page reload panni try pannu. Illana mouse / touch vachi draw, type, app open ellame panna mudiyum.");
+ }else if(name==="NotReadableError"||name==="TrackStartError"){
+  setDiag("camera busy",name,detail);
+  showMsg("Camera <em>busy</em>","Vera app / tab camera use pannitu irukku. Meet, Zoom, Camera app, camera use panra vera tabs ellathayum close panni, marubadiyum Camera Start press pannu.");
+ }else if(name==="AbortError"){
+  setDiag("camera start aborted",name,detail);
+  showMsg("Camera <em>start aagala</em>","Camera start naduvula stop aayiduchu. Oru nimisham wait panni marubadiyum Camera Start press pannu. Keezha <b>Copy Error</b> press panni details-a Muse-ku anuppu. Mouse / touch-um work aagum.");
+ }else if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+  setDiag("camera support","NoMediaDevices","indha browser-la camera API illa");
+  showMsg("Camera <em>support illa</em>","Indha browser-la camera access kedaiyaadhu. Chrome-la open panni try pannu, illana mouse / touch use pannu.");
+ }else{
+  setDiag("camera start",name,detail);
+  showMsg("Camera <em>start aagala</em>","Error: <b>"+esc(name)+"</b>. Marubadiyum try pannu — vera app camera use pannitu irundha adha close pannidu. Keezha irukura <b>Copy Error</b> press panni details-a Muse-ku anuppu. Mouse / touch-um work aagum.");
+ }
+}
+/* Camera acquisition: most compatible first.
+   Normal start: ONE attempt, plain {video:true} — no facingMode, no
+   width/height, no deviceId. Flip start: facingMode {ideal:...} first,
+   then plain {video:true} fallback. NEVER exact constraints, and no
+   enumerated-deviceId attempt (pre-permission deviceIds are empty, and
+   exact:"" was the old OverconstrainedError that masked the real error).
+   Every attempt is recorded in camAttempts for the diagnostics line. */
+function getStream(preferFacing){
+ camAttempts=[];flipUnavailable=false;
+ var tries=[];
+ if(preferFacing)tries.push({label:"{video:{facingMode:{ideal:'"+facing+"'}},audio:false}",
+  c:{video:{facingMode:{ideal:facing}},audio:false}});
+ tries.push({label:"{video:true,audio:false}",c:{video:true,audio:false}});
+ var lastErr=null;
+ function attempt(i){
+  if(i>=tries.length)throw lastErr;
+  var t=tries[i];
+  return navigator.mediaDevices.getUserMedia(t.c).then(function(s){
+   camAttempts.push({n:i+1,label:t.label,result:"SUCCESS"});
+   if(preferFacing&&i>0)flipUnavailable=true;
+   return s;
+  }).catch(function(e){
+   camAttempts.push({n:i+1,label:t.label,result:(e&&e.name)||"Error",
+    constraint:(e&&e.constraint)||"",message:(e&&e.message)||""});
+   lastErr=e;
+   return attempt(i+1); /* always fall through to the plain attempt */
+  });
+ }
+ return attempt(0);
+}
+function startCamera(preferFacing){
+ if(camOn||camStarting)return;
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camError(new Error("no-media"));return}
+ var flip=preferFacing===true||pendingFlip;pendingFlip=false;
+ camStarting=true;
+ setCam("Starting…","live");
+ setDiag("camera permission","none","browser ketta Allow kodu");
+ refreshEnvInfo();
+ getStream(flip).then(function(s){
+  /* stream is live: only now, optionally, ask for a nicer size with
+     ideal (never exact) values; failure here never kills the preview */
+  var track=s.getVideoTracks&&s.getVideoTracks()[0];
+  if(track&&track.applyConstraints){
+   track.applyConstraints({width:{ideal:1280},height:{ideal:720}}).then(function(){
+    camAttempts.push({n:"post",label:"applyConstraints {width:{ideal:1280},height:{ideal:720}}",result:"SUCCESS"});
+    if(camOn)setDiag(diagStage,diagError,diagExtra);
+   }).catch(function(e){
+    camAttempts.push({n:"post",label:"applyConstraints {width:{ideal:1280},height:{ideal:720}}",
+     result:((e&&e.name)||"Error")+" (ignored, preview continues)",constraint:(e&&e.constraint)||"",message:(e&&e.message)||""});
+    if(camOn)setDiag(diagStage,diagError,diagExtra);
+   });
+  }
+  stream=s;camOn=true;camStarting=false;
+  video.muted=true;video.playsInline=true;video.autoplay=true;
+  video.srcObject=s;
+  video.classList.toggle("mirror",mirror);
+  video.style.display="block";hideMsg();setCam("On","on");
+  setDiag("camera preview","none","camera ON, tracking model load aagudhu…");
+  if(flipUnavailable)toast("Indha device-la camera flip kedaiyaadhu — irukura camera-ve use pandren");
+  else toast("Camera ON — preview theriyudha paar");
+  var ready=new Promise(function(resolve){
+   if(video.readyState>=1)resolve();
+   else video.addEventListener("loadedmetadata",function(){resolve()},{once:true});
+  });
+  return withTimeout(ready,8000,"video metadata").then(function(){
+   var p=video.play();
+   if(p&&p.catch)return p.catch(function(e){
+    setDiag("video play",(e&&e.name)||"Error","preview start panna marubadiyum Camera Start press pannu");
+   });
+  }).catch(function(e){
+   setDiag("video metadata",(e&&e.name)||"Error","camera stream vandhuchu, preview late aagudhu");
+  });
+ }).then(function(){
+  if(!camOn)return;
+  if(!rafId)loop();
+  loadModel(); /* parallel: preview already visible, model never blocks it */
+ }).catch(camError);
+}
+function stopCamera(){
+ camOn=false;camStarting=false;
+ if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null}
+ video.srcObject=null;video.style.display="none";
+ handPresent=false;cursorEl.style.display="none";clearHover();
+ sctx.clearRect(0,0,skel.width,skel.height);
+ setCam("Off","");
+ setDiag("idle","none","camera off");
+ $("retryModelBtn").hidden=true;
+ $("handState").textContent="—";$("handDot").className="dot";
+ $("gestureState").textContent="—";$("gestureTagVal").textContent="—";$("handTagVal").textContent="—";
+ showMsg("Camera <em>off</em>","Marubadiyum kai vachi control panna Camera Start press pannu. Mouse / touch vachum draw, type, app open panna mudiyum.");
+}
+$("startBtn").addEventListener("click",function(){camOn?stopCamera():startCamera()});
+$("msgStartBtn").addEventListener("click",startCamera);
+$("msgMouseBtn").addEventListener("click",function(){hideMsg();setDiag("mouse/touch mode","none","camera illama use pandra");toast("Mouse / touch mode — Draw, Apps, Keyboard ellame work aagum")});
+$("flipBtn").addEventListener("click",function(){
+ facing=(facing==="user")?"environment":"user";
+ if(camOn){stopCamera();hideMsg();startCamera(true)}
+ else{pendingFlip=true;toast((facing==="user"?"Front":"Back")+" camera select panniten — Camera Start press pannu")}
+});
+$("fsBtn").addEventListener("click",function(){
+ if(document.fullscreenElement){document.exitFullscreen&&document.exitFullscreen()}
+ else if(document.documentElement.requestFullscreen){document.documentElement.requestFullscreen().catch(function(){toast("Fullscreen indha browser-la mudiyala")})}
+});
+
+/* ---------------- tracking loop ---------------- */
+function loop(){
+ rafId=requestAnimationFrame(loop);
+ var now=performance.now();
+ frames++;
+ if(now-fpsAt>=1000){$("fpsState").textContent=String(Math.round(frames*1000/(now-fpsAt)));frames=0;fpsAt=now}
+ if(handPresent&&now-lastHandAt>900){handPresent=false;cursorEl.style.display="none";clearHover();setHandUI(false)}
+ if(!camOn||!hands||!modelReady||sending||video.readyState<2)return;
+ if(video.currentTime===lastVideoTime)return;
+ lastVideoTime=video.currentTime;sending=true;
+ hands.send({image:video}).then(function(){sending=false}).catch(function(e){
+  sending=false;
+  if(!modelFailed){modelFailed=true;modelReady=false;hands=null;
+   setDiag("model run",(e&&e.name)||"Error","camera preview innum work aagum — Tracking Retry press pannu");
+   $("retryModelBtn").hidden=false;
+   toast("Tracking model problem — camera preview work aagum, Retry press pannu");}
+ });
+}
+function setHandUI(present){
+ $("handState").textContent=present?handedness:"Not seen";
+ $("handDot").className="dot"+(present?" on":"");
+ $("handTagVal").textContent=present?handedness:"—";
+ if(!present){$("gestureState").textContent="—";$("gestureTagVal").textContent="Kaiya camera munnadi kaattu";
+  $("pinchOut").textContent="—";$("pinchBar").style.width="0%";
+  document.querySelectorAll("#gestureList li").forEach(function(li){li.classList.remove("now")});}
+}
+var CONNECTIONS=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+function dist(a,b){var dx=a.x-b.x,dy=a.y-b.y;return Math.sqrt(dx*dx+dy*dy)}
+function fingerUp(lm,tip,pip){return dist(lm[tip],lm[0])>dist(lm[pip],lm[0])*1.08}
+function classify(lm){
+ var handSize=Math.max(dist(lm[0],lm[9]),0.001);
+ pinchRatio=dist(lm[4],lm[8])/handSize;
+ var idx=fingerUp(lm,8,6),mid=fingerUp(lm,12,10),ring=fingerUp(lm,16,14),pink=fingerUp(lm,20,18);
+ var thumbUp=dist(lm[4],lm[17])>dist(lm[3],lm[17])*1.15;
+ if(pinchRatio<0.34)return["pinch","Pinch — Click"];
+ if(!idx&&!mid&&!ring&&!pink){
+   if(thumbUp&&lm[4].y<lm[0].y-0.08)return["thumb","Thumbs Up — Confirm"];
+   return["fist","Fist — Pause"];
+ }
+ if(idx&&mid&&ring&&pink)return["palm","Open Palm — Stop"];
+ if(idx&&mid&&!ring&&!pink)return["two","Two Fingers — Scroll / Pause"];
+ if(idx&&!mid&&!ring)return["point","Index — Cursor / Draw"];
+ return["move","Hand Moving"];
+}
+function stagePoint(p){
+ var r=stage.getBoundingClientRect();
+ var vw=video.videoWidth||1280,vh=video.videoHeight||720;
+ var scale=Math.max(r.width/vw,r.height/vh);
+ var dw=vw*scale,dh=vh*scale,ox=(r.width-dw)/2,oy=(r.height-dh)/2;
+ var x=mirror?1-p.x:p.x;
+ return{x:ox+x*dw,y:oy+p.y*dh,w:r.width,h:r.height};
+}
+function onResults(res){
+ var r=stage.getBoundingClientRect();
+ var dpr=Math.min(window.devicePixelRatio||1,1.5);
+ if(skel.width!==Math.round(r.width*dpr)||skel.height!==Math.round(r.height*dpr)){
+  skel.width=Math.round(r.width*dpr);skel.height=Math.round(r.height*dpr);
+ }
+ sctx.setTransform(dpr,0,0,dpr,0,0);
+ sctx.clearRect(0,0,r.width,r.height);
+ var lm=res.multiHandLandmarks&&res.multiHandLandmarks[0];
+ if(!lm){return}
+ handPresent=true;lastHandAt=performance.now();
+ var hd=res.multiHandedness&&res.multiHandedness[0];
+ handedness=hd?(mirror?(hd.label==="Left"?"Right":"Left"):hd.label):"Seen";
+ setHandUI(true);
+ var g=classify(lm);gesture=g[0];gestureLabel=g[1];
+ $("gestureState").textContent=gestureLabel.split(" — ")[0];
+ $("gestureTagVal").textContent=gestureLabel;
+ document.querySelectorAll("#gestureList li").forEach(function(li){li.classList.toggle("now",li.dataset.g===gesture)});
+ /* pinch meter: ratio 0.9 -> 0%, 0.2 -> 100% */
+ var pct=Math.max(0,Math.min(100,(0.9-pinchRatio)/0.7*100));
+ var bar=$("pinchBar");bar.style.width=pct+"%";bar.className=gesture==="pinch"?"pinch":"";
+ $("pinchOut").textContent=gesture==="pinch"?"PINCH!":Math.round(pct)+"%";
+ /* skeleton */
+ if(showSkel){
+  sctx.strokeStyle="rgba(45,212,191,.9)";sctx.lineWidth=2.5;sctx.lineCap="round";
+  CONNECTIONS.forEach(function(c){
+   var a=stagePoint(lm[c[0]]),b=stagePoint(lm[c[1]]);
+   sctx.beginPath();sctx.moveTo(a.x,a.y);sctx.lineTo(b.x,b.y);sctx.stroke();
+  });
+  lm.forEach(function(p,i){
+   var q=stagePoint(p);
+   sctx.beginPath();sctx.arc(q.x,q.y,i===8?6:3.5,0,Math.PI*2);
+   sctx.fillStyle=i===8?"#FF5C1C":"#F5F0E8";sctx.fill();
+  });
+ }
+ /* cursor: index tip, sensitivity-expanded across the whole viewport */
+ var tip=lm[8];
+ var nx=mirror?1-tip.x:tip.x,ny=tip.y;
+ var cx=0.5+(nx-0.5)*sensitivity,cy=0.5+(ny-0.5)*sensitivity;
+ cx=Math.max(0.01,Math.min(0.99,cx));cy=Math.max(0.01,Math.min(0.99,cy));
+ var px=cx*window.innerWidth,py=cy*window.innerHeight;
+ if(smoothX===null){smoothX=px;smoothY=py}
+ smoothX+=(px-smoothX)*0.45;smoothY+=(py-smoothY)*0.45;
+ cursorEl.style.display="block";
+ cursorEl.style.left=smoothX+"px";cursorEl.style.top=smoothY+"px";
+ cursorEl.classList.toggle("pinching",gesture==="pinch");
+ updateHover(smoothX,smoothY);
+ handleGestureAction(lm,smoothX,smoothY);
+}
+function clearHover(){if(hoverEl){hoverEl.classList.remove("hand-hover");hoverEl=null}}
+function clickableAt(x,y){
+ cursorEl.style.display="none";
+ var el=document.elementFromPoint(x,y);
+ cursorEl.style.display=handPresent?"block":"none";
+ if(!el)return null;
+ return el.closest?el.closest("button,a.tile,a.btn,.key,input,textarea,select"):null;
+}
+function updateHover(x,y){
+ var el=clickableAt(x,y);
+ if(el!==hoverEl){clearHover();hoverEl=el;if(hoverEl)hoverEl.classList.add("hand-hover")}
+}
+function handleGestureAction(lm,x,y){
+ var now=performance.now();
+ /* drawing with pointing finger over the stage */
+ if(mode==="draw"&&gesture==="point"){
+  var r=stage.getBoundingClientRect();
+  if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom){
+   var pt={x:(x-r.left)/r.width*drawC.width,y:(y-r.top)/r.height*drawC.height};
+   if(!lastDrawPt){pushUndo();lastDrawPt=pt}
+   strokeTo(lastDrawPt,pt);lastDrawPt=pt;
+  }else lastDrawPt=null;
+ }else if(gesture!=="point"){lastDrawPt=null}
+ /* two-finger scroll */
+ if(gesture==="two"&&mode!=="draw"){
+  var dy=(lm[8].y-0.5)*14;
+  if(Math.abs(dy)>2)window.scrollBy(0,dy);
+ }
+ /* pinch click: one action per pinch */
+ if(gesture==="pinch"&&!pinchDown){
+  pinchDown=true;
+  if(now-lastPinchAt>550){
+   lastPinchAt=now;
+   var el=clickableAt(x,y);
+   if(el&&el!==$("startBtn")){el.click()}
+   else if(el){el.click()}
+  }
+ }else if(gesture!=="pinch"&&pinchRatio!==null&&pinchRatio>0.5){
+  pinchDown=false;
+ }
+}
+
+/* ---------------- drawing ---------------- */
+var brushColor="#FF5C1C",brushSize=8,erasing=false,undoStack=[];
+var COLORS=["#FF5C1C","#F5F0E8","#2DD4BF","#FFC531","#FF4D7E","#7C5CFF","#4DA3FF","#8FE388"];
+COLORS.forEach(function(c,i){
+ var b=document.createElement("button");
+ b.type="button";b.className="swatch";b.style.background=c;
+ b.setAttribute("aria-label","Colour "+c);b.setAttribute("aria-pressed",i===0?"true":"false");
+ b.addEventListener("click",function(){
+  brushColor=c;erasing=false;$("eraserBtn").setAttribute("aria-pressed","false");
+  document.querySelectorAll(".swatch").forEach(function(s){s.setAttribute("aria-pressed",s===b?"true":"false")});
+ });
+ $("swatches").appendChild(b);
+});
+$("brushRange").addEventListener("input",function(e){brushSize=+e.target.value;$("brushOut").textContent=brushSize+" px"});
+$("eraserBtn").addEventListener("click",function(){
+ erasing=!erasing;this.setAttribute("aria-pressed",String(erasing));
+ toast(erasing?"Eraser ON":"Eraser OFF");
+});
+function pushUndo(){
+ try{undoStack.push(drawC.toDataURL());if(undoStack.length>20)undoStack.shift()}catch(e){}
+}
+function strokeTo(a,b){
+ dctx.lineCap="round";dctx.lineJoin="round";
+ dctx.lineWidth=brushSize*(drawC.width/stage.getBoundingClientRect().width);
+ if(erasing){dctx.globalCompositeOperation="destination-out";dctx.strokeStyle="rgba(0,0,0,1)"}
+ else{dctx.globalCompositeOperation="source-over";dctx.strokeStyle=brushColor}
+ dctx.beginPath();dctx.moveTo(a.x,a.y);dctx.lineTo(b.x,b.y);dctx.stroke();
+ dctx.globalCompositeOperation="source-over";
+}
+$("undoBtn").addEventListener("click",function(){
+ var prev=undoStack.pop();if(!prev){toast("Undo panna onnum illa");return}
+ var img=new Image();
+ img.onload=function(){dctx.clearRect(0,0,drawC.width,drawC.height);dctx.drawImage(img,0,0)};
+ img.src=prev;
+});
+$("clearBtn").addEventListener("click",function(){
+ pushUndo();dctx.clearRect(0,0,drawC.width,drawC.height);toast("Drawing clear aayiduchu");
+});
+$("saveBtn").addEventListener("click",function(){
+ var out=document.createElement("canvas");out.width=drawC.width;out.height=drawC.height;
+ var c=out.getContext("2d");c.fillStyle="#0F0F10";c.fillRect(0,0,out.width,out.height);
+ c.drawImage(drawC,0,0);
+ var a=document.createElement("a");a.download="codeqor-air-drawing.png";a.href=out.toDataURL("image/png");a.click();
+ toast("PNG save aayiduchu");
+});
+/* mouse / touch drawing */
+var mouseDown=false,mousePt=null;
+function drawPos(e){
+ var r=stage.getBoundingClientRect();
+ return{x:(e.clientX-r.left)/r.width*drawC.width,y:(e.clientY-r.top)/r.height*drawC.height};
+}
+drawC.addEventListener("pointerdown",function(e){
+ if(mode!=="draw")return;
+ mouseDown=true;pushUndo();mousePt=drawPos(e);strokeTo(mousePt,mousePt);
+ drawC.setPointerCapture&&drawC.setPointerCapture(e.pointerId);
+});
+drawC.addEventListener("pointermove",function(e){
+ if(!mouseDown||mode!=="draw")return;
+ var p=drawPos(e);strokeTo(mousePt,p);mousePt=p;
+});
+["pointerup","pointercancel"].forEach(function(ev){drawC.addEventListener(ev,function(){mouseDown=false;mousePt=null})});
+
+/* ---------------- apps ---------------- */
+var APPS=[
+ {n:"YouTube",u:"https://www.youtube.com",c:"#E62117",i:"▶"},
+ {n:"GitHub",u:"https://github.com",c:"#24292F",i:"GH"},
+ {n:"Google Drive",u:"https://drive.google.com",c:"#1FA463",i:"Dr"},
+ {n:"Gmail",u:"https://mail.google.com",c:"#D93025",i:"Gm"},
+ {n:"Google Maps",u:"https://maps.google.com",c:"#1A73E8",i:"Map"},
+ {n:"Sree Portfolio",u:"https://sreejithsureshkumar7-sketch.github.io/sreejith-s-portfolio/",c:"#FF5C1C",i:"S"},
+ {n:"CodeQor",u:"https://sreejithsureshkumar7-sketch.github.io/CodeQor/",c:"#0F0F10",i:"CQ"}
+];
+APPS.forEach(function(app){
+ var a=document.createElement("a");
+ a.className="tile";a.href=app.u;
+ a.innerHTML='<span class="ic" style="background:'+app.c+';border:1px solid var(--line)">'+app.i+'</span>'+
+  '<span class="n">'+app.n+'</span><span class="u">'+app.u.replace("https://","")+'</span>';
+ a.addEventListener("click",function(){toast(app.n+" open aagudhu…")});
+ $("tiles").appendChild(a);
+});
+
+/* ---------------- keyboard ---------------- */
+var ROWS=["1234567890","QWERTYUIOP","ASDFGHJKL","ZXCVBNM"];
+var typed=$("typed");
+function updateCount(){$("charCount").textContent=String(typed.value.length);$("searchBtn").href="https://www.google.com/search?q="+encodeURIComponent(typed.value.trim())}
+typed.addEventListener("input",updateCount);
+function typeText(t){typed.value+=t;updateCount()}
+ROWS.forEach(function(row){
+ var div=document.createElement("div");div.className="kb-row";
+ row.split("").forEach(function(ch){
+  var k=document.createElement("button");k.type="button";k.className="key";k.textContent=ch;
+  k.addEventListener("click",function(){typeText(ch);k.classList.add("pressed");setTimeout(function(){k.classList.remove("pressed")},160)});
+  div.appendChild(k);
+ });
+ $("kb").appendChild(div);
+});
+var lastRow=document.createElement("div");lastRow.className="kb-row";
+[["⌫","wide",function(){typed.value=typed.value.slice(0,-1);updateCount()}],
+ ["SPACE","space",function(){typeText(" ")}],
+ ["ENTER","wide",function(){typeText("\n")} ]].forEach(function(cfg){
+ var k=document.createElement("button");k.type="button";k.className="key "+cfg[1];k.textContent=cfg[0];
+ k.setAttribute("aria-label",cfg[0]==="⌫"?"Backspace":cfg[0]);
+ k.addEventListener("click",cfg[2]);lastRow.appendChild(k);
+});
+$("kb").appendChild(lastRow);
+$("copyBtn").addEventListener("click",function(){
+ if(!typed.value){toast("Copy panna text illa");return}
+ if(navigator.clipboard&&navigator.clipboard.writeText){
+  navigator.clipboard.writeText(typed.value).then(function(){toast("Text copy aayiduchu")}).catch(function(){typed.select();toast("Text select panniten — Ctrl+C press pannu")});
+ }else{typed.select();toast("Text select panniten — Ctrl+C press pannu")}
+});
+$("searchBtn").addEventListener("click",function(e){
+ if(!typed.value.trim()){e.preventDefault();toast("First edhavadhu type pannu");return}
+ toast("Google search open aagudhu…");
+});
+$("clearTextBtn").addEventListener("click",function(){typed.value="";updateCount();toast("Text clear aayiduchu")});
+
+/* ---------------- settings + help ---------------- */
+$("sensRange").addEventListener("input",function(e){sensitivity=+e.target.value;$("sensOut").textContent=sensitivity.toFixed(1)+"×"});
+$("mirrorChip").addEventListener("click",function(){
+ mirror=!mirror;this.setAttribute("aria-pressed",String(mirror));
+ this.textContent=mirror?"Mirror ON":"Mirror OFF";
+ video.classList.toggle("mirror",mirror);
+});
+$("skelChip").addEventListener("click",function(){
+ showSkel=!showSkel;this.setAttribute("aria-pressed",String(showSkel));
+ this.textContent=showSkel?"Skeleton ON":"Skeleton OFF";
+ if(!showSkel)sctx.clearRect(0,0,skel.width,skel.height);
+});
+function closeHelp(){$("helpOverlay").hidden=true}
+$("helpSkip").addEventListener("click",closeHelp);
+$("helpStart").addEventListener("click",function(){closeHelp();startCamera()});
+$("helpBtn").addEventListener("click",function(){$("helpOverlay").hidden=false});
+window.addEventListener("resize",function(){smoothX=null;smoothY=null});
+setCam("Off","");
+syncErrBoxes();
+})();
+</script>
+</body>
+</html>
